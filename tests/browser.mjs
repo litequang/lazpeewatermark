@@ -18,24 +18,26 @@ try{
  if(!process.env.SAMPLE_TIKTOK){const d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica);const page=d.addPage([298,420]);page.drawText('TikTok',{x:10,y:390,font:f});page.drawText('Order ID: TEST',{x:160,y:15,size:6,font:f});page.drawText('Package ID: TEST',{x:160,y:8,size:6,font:f});await fs.writeFile(input,await d.save());}
  if(real){
  const worker=ctx.serviceWorkers()[0];
- await p.waitForFunction(async()=>!!(await chrome.declarativeNetRequest.getDynamicRules()).find(r=>r.id===101),{timeout:30000});
+ await p.waitForFunction(async()=>(await chrome.sidePanel.getPanelBehavior()).openPanelOnActionClick===true,{timeout:30000});
+ assert.equal((await worker.evaluate(()=>chrome.declarativeNetRequest.getDynamicRules())).length,0);
  const fake='https://s3-ap-southeast-1.amazonaws.com/sapo-sale-channels/shopee/123/shipping_label/fixture.pdf?fixture=1';
  const doc=await fs.readFile(input);
- await ctx.route(fake,async route=>{if(route.request().resourceType()==='document'){await route.fulfill({contentType:'text/html',body:'ORIGINAL BYPASS'});}else await route.fulfill({contentType:'application/pdf',body:doc});});
- await ctx.route('https://demo.mysapogo.com/print',r=>r.fulfill({contentType:'text/html',body:'<a id="print" target="_blank" href="'+fake+'">In</a>'}));
- const sapo=await ctx.newPage();await sapo.goto('https://demo.mysapogo.com/print');const popupP=ctx.waitForEvent('page');await sapo.locator('#print').click();const pop=await popupP;
- await pop.waitForURL(base+'/editor.html',{timeout:30000});
- await pop.locator('#status').filter({hasText:'Đã đọc'}).waitFor({timeout:30000});
- assert.equal(await pop.locator('#url').inputValue(),fake);assert.equal(await pop.evaluate(()=>location.hash),'');
- const originalP=ctx.waitForEvent('page');await pop.locator('#fallback').click();const originalTab=await originalP;await originalTab.waitForURL(fake,{timeout:30000});await originalTab.getByText('ORIGINAL BYPASS').waitFor({timeout:30000});await originalTab.close();await pop.close();await sapo.close();
- await p.locator('#auto').uncheck();await p.locator('#status').filter({hasText:'Đã tắt'}).waitFor();assert.equal((await worker.evaluate(()=>chrome.declarativeNetRequest.getDynamicRules())).length,0);
- await p.locator('#auto').check();await p.locator('#status').filter({hasText:'Đã bật'}).waitFor();assert.equal((await worker.evaluate(()=>chrome.declarativeNetRequest.getDynamicRules())).length,1);
- console.log('PASS actual extension redirects Sapo print tab, reads PDF, bypasses original, toggles interception');
+ await ctx.route(fake,async route=>{if(route.request().resourceType()==='document'){await route.fulfill({contentType:'text/html',body:'ORIGINAL PDF TAB'});}else await route.fulfill({contentType:'application/pdf',body:doc});});
+ const panel=await ctx.newPage();await panel.goto(base+'/panel.html');await panel.locator('#auto').waitFor();
+ const originalTab=await ctx.newPage();await originalTab.bringToFront();await originalTab.goto(fake);await originalTab.getByText('ORIGINAL PDF TAB').waitFor();
+ await panel.locator('#status').filter({hasText:'Đã đọc'}).waitFor({timeout:30000});
+ assert.equal(await panel.locator('#url').inputValue(),fake);assert.equal(originalTab.url(),fake);assert.equal(await panel.locator('#print-internal').isEnabled(),true);
+ const other=await ctx.newPage();await other.bringToFront();await other.goto('about:blank');await panel.locator('#status').filter({hasText:'Chọn lại tab PDF'}).waitFor({timeout:30000});assert.equal(await panel.locator('#print-internal').isEnabled(),false);
+ await panel.close();await originalTab.close();await other.close();await p.bringToFront();
+ console.log('PASS actual MV3 side panel configuration, active PDF detection, no interception and stale batch lock');
 }
 await p.locator('#file').setInputFiles(input);await p.locator('#status').filter({hasText:'Đã đọc'}).waitFor({timeout:90000});let summary=await p.locator('#summary').innerText();assert.equal(await p.locator('#x').inputValue(),'3.5');assert.equal(await p.locator('#y').inputValue(),'92.6');assert.equal(await p.locator('#w').inputValue(),'93.0');assert.equal(await p.locator('#h').inputValue(),'6.0');assert.match(summary,/TikTok: [17]/);
  await p.locator('#custom').fill('SHOP DEMO - Kiểm hàng');await p.locator('#save').click();assert.match(await p.locator('#status').innerText(),/Đã lưu/);
  await p.locator('#preview').uncheck();assert.equal(await p.locator('#overlay').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)),false);
  await p.locator('#preview').check();assert.equal(await p.locator('#overlay').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)),true);
+ await p.evaluate(()=>{window.__printProof=null;const obs=new MutationObserver(()=>{const f=document.querySelector('#lazpee-print-frame');if(f?.contentWindow){f.contentWindow.print=()=>{const d=f.contentDocument;window.__printProof={pages:d.querySelectorAll('img').length,css:d.querySelector('style').textContent};f.contentWindow.dispatchEvent(new Event('afterprint'));};obs.disconnect();}});obs.observe(document.body,{childList:true,subtree:true});});
+ await p.locator('#print-internal').click();await p.waitForFunction(()=>window.__printProof!==null,{timeout:90000});const proof=await p.evaluate(()=>window.__printProof);assert.match(proof.css,/@page \{ size: 298pt 420pt/);assert.ok(proof.pages>=1);
+ await p.locator('#status').filter({hasText:'Đã yêu cầu mở hộp thoại in'}).waitFor();console.log('PASS print-frame rendering and print callback (dialog stubbed)');
  const dlP=p.waitForEvent('download',{timeout:90000});await p.locator('#export').click();const dl=await dlP;const out=process.env.DEMO_OUTPUT||path.join(tmp,'output.pdf');await dl.saveAs(out);const orig=await PDFDocument.load(await fs.readFile(input)),edited=await PDFDocument.load(await fs.readFile(out));assert.equal(edited.getPageCount(),orig.getPageCount());assert.deepEqual(edited.getPages().map(x=>x.getSize()),orig.getPages().map(x=>x.getSize()));
  if(process.env.SAMPLE_SHOPEE){await p.locator('#file').setInputFiles(process.env.SAMPLE_SHOPEE);await p.locator('#status').filter({hasText:'Đã đọc 79'}).waitFor({timeout:90000});assert.match(await p.locator('#summary').innerText(),/dịch vụ: 64/);assert.match(await p.locator('#summary').innerText(),/khác: 15/);assert.match(await p.locator('#kind').innerText(),/Shopee/);}
  const fakeQR=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,128);x.fillStyle='#000';x.fillRect(16,16,32,32);x.fillRect(80,80,32,32);return c.toDataURL('image/png').split(',')[1];});

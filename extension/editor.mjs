@@ -1,12 +1,13 @@
 import * as pdfjs from './vendor/pdf.min.mjs';
 import {validateUrl,classify,DEFAULTS,LABELS,clampRect,sourceFromHash,migratePresets} from './core.mjs';
 import {configureAuto} from './rules.mjs';
+import {printPdfHere} from './print.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
 const $=i=>document.getElementById(i), orig=$('original'), overlay=$('overlay');
-let pdf,bytes,pages=[],index=0,presets=structuredClone(DEFAULTS),busy=false,renderTask=null,seq=0,drag=null,sourceUrl=null;
+let pdf,bytes,pages=[],index=0,presets=structuredClone(DEFAULTS),busy=false,renderTask=null,seq=0,drag=null,sourceUrl=null,stale=false,manual=false,queued=null,autoEnabled=true,panelMode=location.pathname.endsWith('/panel.html'),panelWindow=null,selectedSource=null;
 const storage=globalThis.chrome?.storage;
 const status=t=>$('status').textContent=t;
-const setBusy=b=>{busy=b;$('load-url').disabled=b;$('file').disabled=b;$('export').disabled=b||!pdf;$('print-internal').disabled=b||!pdf;$('original-btn').disabled=b||!pdf;};
+const setBusy=b=>{busy=b;$('load-url').disabled=b;$('file').disabled=b;$('export').disabled=b||!pdf||stale;$('print-internal').disabled=b||!pdf||stale;$('open-internal').disabled=b||!pdf||stale;$('original-btn').disabled=b||!pdf||stale;};
 function preset(){return presets[$('preset').value];}
 function syncFields(){let r=preset();$('enabled').checked=r.enabled;$('custom').value=r.text;for(const k of ['x','y','w','h']) $(k).value=(r[k]*100).toFixed(1);draw();}
 function readFields(){const r=preset();Object.assign(r,clampRect(Object.fromEntries(['x','y','w','h'].map(k=>[k,Number($(k).value)/100]))));r.text=$('custom').value;r.enabled=$('enabled').checked;syncFields();}
@@ -30,10 +31,10 @@ async function render(){if(!pdf)return;const ticket=++seq;if(renderTask){renderT
 async function load(data){if(data.length>60*1024*1024)throw Error('PDF quá 60 MB');if(new TextDecoder().decode(data.slice(0,5))!=='%PDF-')throw Error('Không phải PDF');const task=pdfjs.getDocument({data:new Uint8Array(data),isEvalSupported:false,disableFontFace:false,standardFontDataUrl:new URL('./vendor/standard_fonts/',import.meta.url).href,cMapUrl:new URL('./vendor/cmaps/',import.meta.url).href,cMapPacked:true});const next=await task.promise;if(next.numPages>500){await next.destroy();throw Error('Tối đa 500 trang cho bản demo');}
  const found=[];for(let i=1;i<=next.numPages;i++){const p=await next.getPage(i),t=await p.getTextContent(),v=p.getViewport({scale:1});found.push(classify(t.items.filter(x=>typeof x.str==='string'),v));if(i%10===0)status('Đang phân tích '+i+'/'+next.numPages+' trang');}
  if(pdf)await pdf.destroy();pdf=next;bytes=new Uint8Array(data);pages=found;index=0;const c={};pages.forEach(k=>c[k]=(c[k]||0)+1);$('summary').textContent=Object.entries(c).map(([k,n])=>LABELS[k]+': '+n).join(' | ');await render();status('Đã đọc '+pages.length+' trang. Bản gốc không thay đổi.');}
-async function run(fn){if(busy)return;setBusy(true);try{await fn()}catch(e){status('Lỗi: '+e.message)}finally{setBusy(false)}}
-async function fromUrl(value){return run(async()=>{const u=validateUrl(value);sourceUrl=u;$('fallback').disabled=!globalThis.chrome?.runtime?.sendMessage;status('Đang tải PDF từ Sapo…');const res=await fetch(u,{credentials:'omit',redirect:'error',cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);if(Number(res.headers.get('content-length'))>60*1024*1024)throw Error('PDF quá lớn');await load(new Uint8Array(await res.arrayBuffer()));});}
-$('load-url').onclick=()=>fromUrl($('url').value);
-$('file').onchange=e=>run(async()=>{const f=e.target.files[0];if(f)await load(new Uint8Array(await f.arrayBuffer()));});
+async function run(fn){if(busy)return;setBusy(true);try{await fn()}catch(e){status('Lỗi: '+e.message)}finally{setBusy(false);if(queued){const q=queued;queued=null;setTimeout(()=>capture(q),0)}}}
+async function fromUrl(value){return run(async()=>{const u=validateUrl(value);sourceUrl=u;stale=true;$('fallback').disabled=!globalThis.chrome?.runtime?.sendMessage;status('Đang tải PDF từ Sapo…');const res=await fetch(u,{credentials:'omit',redirect:'error',cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);if(Number(res.headers.get('content-length'))>60*1024*1024)throw Error('PDF quá lớn');await load(new Uint8Array(await res.arrayBuffer()));stale=panelMode&&!manual&&selectedSource!==u;if(stale)status('Chọn lại tab PDF Sapo đang cần in.');});}
+$('load-url').onclick=()=>{manual=true;fromUrl($('url').value);};
+$('file').onchange=e=>run(async()=>{const f=e.target.files[0];if(f){manual=true;sourceUrl=null;stale=true;await load(new Uint8Array(await f.arrayBuffer()));stale=false;}});
 $('prev').onclick=()=>{if(index>0){index--;render().catch(e=>status(e.message));}};
 $('next').onclick=()=>{if(index<pages.length-1){index++;render().catch(e=>status(e.message));}};
 $('preset').onchange=syncFields;$('preview').onchange=draw;
@@ -48,14 +49,31 @@ overlay.onpointerup=e=>{if(!drag)return;const r=drag.rect;drag=null;if(r.w>.02&&
 function openPdf(data){const url=URL.createObjectURL(new Blob([data],{type:'application/pdf'}));window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),180000);}
 $('original-btn').onclick=()=>{if(bytes)openPdf(bytes);};
 $('fallback').onclick=async()=>{try{if(!sourceUrl)return;const r=await chrome.runtime.sendMessage({type:'open-original',url:sourceUrl});if(!r?.ok)throw Error(r?.error||'Không mở được link gốc');}catch(e){status('Lỗi: '+e.message);}};
-$('auto').onchange=async()=>{try{await configureAuto($('auto').checked);status($('auto').checked?'Đã bật tự mở link PDF Sapo.':'Đã tắt tự mở.');}catch(e){$('auto').checked=!$('auto').checked;status('Không đổi được chế độ: '+e.message);}};
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&bytes&&!busy){e.preventDefault();openPdf(bytes);}});
+$('auto').onchange=async()=>{try{await configureAuto($('auto').checked);autoEnabled=$('auto').checked;status(autoEnabled?'Đã bật tự nhận link PDF Sapo.':'Đã tắt tự nhận.');if(autoEnabled){manual=false;await followTab();}}catch(e){$('auto').checked=!$('auto').checked;status('Không đổi được chế độ: '+e.message);}};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&bytes&&!busy&&!stale){e.preventDefault();openPdf(bytes);}});
 
 async function makeInternal(){readFields();const doc=await PDFLib.PDFDocument.load(bytes);const entries=doc.getPages();let applied=0;for(let i=0;i<entries.length;i++){const p=entries[i],r=actualPreset(i);if(!r?.enabled||p.getRotation().angle!==0)continue;const box=p.getCropBox(),m=p.getMediaBox();if(box.x!==m.x||box.y!==m.y||box.width!==m.width||box.height!==m.height||m.x!==0||m.y!==0)continue;const c=document.createElement('canvas');c.width=Math.ceil(box.width*r.w*4);c.height=Math.ceil(box.height*r.h*4);paintFooter(c.getContext('2d'),{...r,x:0,y:0,w:1,h:1},c.width,c.height);const png=await doc.embedPng(c.toDataURL('image/png'));p.drawImage(png,{x:r.x*box.width,y:(1-r.y-r.h)*box.height,width:r.w*box.width,height:r.h*box.height});applied++;}
  if(!applied)throw Error('Không có trang nào bật mẫu phù hợp.');const output=await doc.save();status('Đã tạo '+applied+'/'+pages.length+' trang có footer nội bộ; các trang khác giữ nguyên.');return output;}
 function confirmInternal(){return confirm('Bản chỉ dùng nội bộ. KHÔNG dán kiện hoặc bàn giao vận chuyển. Tiếp tục?');}
 $('export').onclick=()=>run(async()=>{if(!confirmInternal())return;const out=await makeInternal();const obj=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));const a=document.createElement('a');a.href=obj;a.download='LazPee-BAN-NOI-BO.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(obj),60000);});
-$('print-internal').onclick=()=>{if(busy||!bytes||!confirmInternal())return;const tab=window.open('about:blank','_blank');if(!tab){status('Bật quyền mở cửa sổ hoặc dùng Tải PDF nội bộ.');return;}run(async()=>{try{const out=await makeInternal();const obj=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));tab.location.replace(obj);setTimeout(()=>URL.revokeObjectURL(obj),180000);}catch(e){tab.close();throw e;}});};
+$('print-internal').onclick=()=>{if(busy||!bytes||stale||!confirmInternal())return;run(async()=>{const out=await makeInternal();await printPdfHere(pdfjs,out,status);});};
+$('open-internal').onclick=()=>{if(busy||!bytes||stale||!confirmInternal())return;const tab=window.open('about:blank','_blank');if(!tab){status('Bật quyền mở cửa sổ hoặc tải PDF nội bộ.');return;}run(async()=>{try{const out=await makeInternal();const obj=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));tab.location.replace(obj);setTimeout(()=>URL.revokeObjectURL(obj),180000);}catch(e){tab.close();throw e;}});};
+async function capture(url){
+ if(!autoEnabled||!panelMode)return;let u;try{u=validateUrl(url);}catch{return;}
+ if(busy){queued=u;stale=true;return;}if(sourceUrl===u&&pdf&&!stale)return;
+ manual=false;$('url').value=u;await fromUrl(u);
+}
+async function followTab(tab){
+ if(!autoEnabled||!panelMode||!globalThis.chrome?.tabs)return;
+ const t=tab|| (await chrome.tabs.query({active:true,windowId:panelWindow}))[0];
+ if(!t?.active||t.windowId!==panelWindow)return;
+ let u;try{u=validateUrl(t.pendingUrl||t.url||'');}catch{
+   // A manually loaded document is intentionally independent of the current tab.
+   // Never accidentally print an earlier automatically captured order batch.
+   selectedSource=null;queued=null;if(!manual&&sourceUrl){stale=true;setBusy(busy);status('Chọn lại tab PDF Sapo đang cần in.');}return;
+ }
+ selectedSource=u;await capture(u);
+}
 
 // Separate 60×25 mm QR contact card. Never composited onto any shipping PDF.
 let qrBitmap=null;
@@ -67,22 +85,25 @@ function drawCard(){
  let size=Math.min(36,230/Math.max(1,lines.length)*.72);ctx.fillStyle='#111';ctx.textAlign='center';ctx.textBaseline='middle';
  for(const line of lines){ctx.font='bold '+size+'px Arial';while(ctx.measureText(line).width>390&&size>10){size*=.92;ctx.font='bold '+size+'px Arial';}}
  lines.forEach((line,i)=>{ctx.font=(i===0?'bold ':'')+size+'px Arial';ctx.fillText(line,503,150+(i-(lines.length-1)/2)*size*1.45);});
- $('qr-export').disabled=!qrBitmap;
+ $('qr-export').disabled=!qrBitmap;$('qr-print').disabled=!qrBitmap;
 }
 $('qr-file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(!['image/png','image/jpeg'].includes(f.type)||f.size>5*1024*1024)throw Error('Chọn ảnh PNG/JPG dưới 5 MB');const b=await createImageBitmap(f);if(b.width<64||b.height<64||b.width>4000||b.height>4000||Math.abs(b.width/b.height-1)>.15){b.close();throw Error('Chọn ảnh QR vuông, giữa 64 và 4000 px');}qrBitmap?.close();qrBitmap=b;drawCard();}catch(err){status(err.message);}};
 $('qr-text').oninput=drawCard;
-$('qr-export').onclick=()=>run(async()=>{if(!qrBitmap)return;drawCard();const doc=await PDFLib.PDFDocument.create(),w=60*72/25.4,h=25*72/25.4,p=doc.addPage([w,h]);const img=await doc.embedPng($('qr-card').toDataURL('image/png'));p.drawImage(img,{x:0,y:0,width:w,height:h});const out=await doc.save();const u=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));const a=document.createElement('a');a.href=u;a.download='The-Lien-He-Rieng-60x25mm.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);status('Đã xuất thẻ QR riêng. Quét thử QR trên bản in trước khi sử dụng.');});
+async function makeCard(){drawCard();const doc=await PDFLib.PDFDocument.create(),w=60*72/25.4,h=25*72/25.4,p=doc.addPage([w,h]);const img=await doc.embedPng($('qr-card').toDataURL('image/png'));p.drawImage(img,{x:0,y:0,width:w,height:h});return doc.save();}
+$('qr-export').onclick=()=>run(async()=>{if(!qrBitmap)return;const out=await makeCard();const u=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));const a=document.createElement('a');a.href=u;a.download='The-Lien-He-Rieng-60x25mm.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);status('Đã xuất thẻ QR riêng. Quét thử QR trên bản in trước khi sử dụng.');});
+$('qr-print').onclick=()=>run(async()=>{if(!qrBitmap)return;await printPdfHere(pdfjs,await makeCard(),status);});
 drawCard();
 async function init(){
  const local=storage?.local?await storage.local.get(['presets','presetVersion','autoCapture']):{presets:JSON.parse(localStorage.getItem('presets')||'null'),presetVersion:Number(localStorage.getItem('presetVersion'))};
  presets=migratePresets(local.presets,local.presetVersion);syncFields();
  if(storage?.local&&local.presetVersion!==1)await storage.local.set({presets,presetVersion:1});
- $('auto-label').hidden=!globalThis.chrome?.declarativeNetRequest;
- $('auto').checked=local.autoCapture!==false;
- let source=null,tab=null;
- try{source=sourceFromHash(location.hash);}catch(e){status('Link không hợp lệ');}
- if(location.hash.startsWith('#source='))history.replaceState(null,'',location.pathname);
- if(storage?.session&&chrome.tabs){tab=await chrome.tabs.getCurrent();if(tab?.id){const key='source:'+tab.id;if(source)await storage.session.set({[key]:source});else{for(let i=0;i<12&&!source;i++){source=(await storage.session.get(key))[key];if(!source)await new Promise(r=>setTimeout(r,100));}}}}
- if(source){$('url').value=source;await fromUrl(source);}
+ $('auto-label').hidden=!globalThis.chrome?.tabs;
+ autoEnabled=local.autoCapture!==false;$('auto').checked=autoEnabled;
+ if(panelMode&&globalThis.chrome?.tabs){
+   panelWindow=(await chrome.windows.getCurrent()).id;
+   chrome.tabs.onActivated.addListener(info=>{if(info.windowId===panelWindow)followTab().catch(e=>status(e.message));});
+   chrome.tabs.onUpdated.addListener((id,change,tab)=>{if(tab.active&&tab.windowId===panelWindow&&(change.url||change.status==='complete'))followTab(tab).catch(e=>status(e.message));});
+   await followTab();
+ }
 }
 init().catch(e=>status(e.message));

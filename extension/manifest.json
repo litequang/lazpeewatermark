@@ -1,17 +1,16 @@
 {
   "manifest_version": 3,
   "name": "LazPee Watermark",
-  "version": "1.0.0",
-  "description": "Tự nhận link in Sapo và tùy chỉnh footer bản nội bộ, giữ nguyên vận đơn gốc.",
+  "version": "1.1.0",
+  "description": "Bảng bên phải tự nhận PDF Sapo, in bản nội bộ và giữ vận đơn gốc.",
   "permissions": [
     "storage",
     "activeTab",
-    "declarativeNetRequestWithHostAccess"
+    "declarativeNetRequestWithHostAccess",
+    "sidePanel"
   ],
   "host_permissions": [
-    "https://s3-ap-southeast-1.amazonaws.com/*",
-    "https://*.mysapogo.com/*",
-    "https://*.sapo.vn/*"
+    "https://s3-ap-southeast-1.amazonaws.com/*"
   ],
   "action": {
     "default_title": "Mở LazPee Watermark"
@@ -23,16 +22,8 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; worker-src 'self'"
   },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "editor.html"
-      ],
-      "matches": [
-        "https://s3-ap-southeast-1.amazonaws.com/*",
-        "https://*.mysapogo.com/*",
-        "https://*.sapo.vn/*"
-      ]
-    }
-  ]
+  "minimum_chrome_version": "116",
+  "side_panel": {
+    "default_path": "panel.html"
+  }
 }
