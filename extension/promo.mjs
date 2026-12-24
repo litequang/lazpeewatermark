@@ -25,9 +25,9 @@ export function paintPromo(ctx,r,w,h,link,outline=false){
  const mod=Math.max(1,Math.floor(square/(n+quiet*2))),side=mod*(n+quiet*2);
  const qx=Math.ceil(x+rh*.025+(square-side)/2),qy=Math.ceil(y+(rh-side)/2);
  ctx.fillStyle='#000';for(let row=0;row<n;row++)for(let col=0;col<n;col++)if(qr.isDark(row,col))ctx.fillRect(qx+(col+quiet)*mod,qy+(row+quiet)*mod,mod,mod);
- const tx=x+rw*.39,tw=rw*.59,cx=tx+tw/2,lines=['ĐẶT MẪU RIÊNG','Quét QR vào TikTok Shop','Nhắn Shop để đặt mẫu','PHIẾU NỘI BỘ'];
- let size=Math.min(rh*.19,tw*.12);ctx.textAlign='center';ctx.textBaseline='middle';
+ const tx=x+rw*.39,tw=rw*.59,cx=tx+tw/2,lines=['ĐẶT MẪU RIÊNG','Quét QR vào TikTok Shop','Nhắn Shop để đặt mẫu'];
+ let size=Math.min(rh*.24,tw*.12);ctx.textAlign='center';ctx.textBaseline='middle';
  for(const line of lines){ctx.font='bold '+size+'px Arial';while(ctx.measureText(line).width>tw*.96&&size>2){size*=.92;ctx.font='bold '+size+'px Arial';}}
- lines.forEach((line,i)=>{ctx.font=(i===0||i===3?'bold ':'')+size+'px Arial';ctx.fillText(line,cx,y+rh*(i+.5)/4);});
+ lines.forEach((line,i)=>{ctx.font=(i===0?'bold ':'')+size+'px Arial';ctx.fillText(line,cx,y+rh*(i+.5)/lines.length);});
  ctx.restore();if(outline){ctx.strokeStyle='#16a77e';ctx.lineWidth=2;ctx.strokeRect(x,y,rw,rh);}
 }

@@ -105,12 +105,18 @@ await p.locator('#file').setInputFiles(input);await p.locator('#status').filter(
  await p.evaluate(()=>{window.__printProof=null;const obs=new MutationObserver(()=>{const f=document.querySelector('#lazpee-print-frame');if(f?.contentWindow){f.contentWindow.print=()=>{const d=f.contentDocument;window.__printProof={pages:d.querySelectorAll('img').length,css:d.querySelector('style').textContent};f.contentWindow.dispatchEvent(new Event('afterprint'));};obs.disconnect();}});obs.observe(document.body,{childList:true,subtree:true});});
  await p.locator('#print-internal').click();await p.waitForFunction(()=>window.__printProof!==null,{timeout:90000});const proof=await p.evaluate(()=>window.__printProof);assert.match(proof.css,/@page \{ size: 298pt 420pt/);assert.ok(proof.pages>=1);
  await p.locator('#status').filter({hasText:'Đã yêu cầu mở hộp thoại in'}).waitFor();console.log('PASS print-frame rendering and print callback (dialog stubbed)');
+ // Observe the exact text drawn by the overlay renderer into the exported images.
+ await p.evaluate(()=>{window.__overlayText=[];const fill=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(value,...args){window.__overlayText.push(String(value));return fill.call(this,value,...args);};});
  const dlP=p.waitForEvent('download',{timeout:90000});await p.locator('#export').click();const dl=await dlP;const out=process.env.DEMO_OUTPUT||path.join(tmp,'output.pdf');await dl.saveAs(out);const orig=await PDFDocument.load(await fs.readFile(input)),edited=await PDFDocument.load(await fs.readFile(out));assert.equal(edited.getPageCount(),orig.getPageCount());assert.deepEqual(edited.getPages().map(x=>x.getSize()),orig.getPages().map(x=>x.getSize()));
+ assert.deepEqual([...new Set(await p.evaluate(()=>window.__overlayText))],['SHOP DEMO - Kiểm hàng']);
  await p.locator('#promo-url').fill('https://www.tiktok.com/@sample_shop');await p.locator('#promo-save').click();
  await p.locator('#status').filter({hasText:'Đã lưu link TikTok'}).waitFor();
  await p.locator('#promo-toggle').click();await p.locator('#status').filter({hasText:'Đã bật QR TikTok nội bộ'}).waitFor();
+ await p.evaluate(()=>{window.__overlayText=[];});
  const promoDL=p.waitForEvent('download');await p.locator('#export').click();const promoFile=await promoDL;const promoOut=process.env.PROMO_OUTPUT||path.join(tmp,'promo-output.pdf');await promoFile.saveAs(promoOut);
  const promoDoc=await PDFDocument.load(await fs.readFile(promoOut));assert.equal(promoDoc.getTitle(),'LazPee - PHIẾU NỘI BỘ');assert.equal(promoDoc.getPageCount(),orig.getPageCount());assert.ok((await fs.stat(promoOut)).size>(await fs.stat(out)).size);
+ assert.deepEqual([...new Set(await p.evaluate(()=>window.__overlayText))],['SHOP DEMO - Kiểm hàng','ĐẶT MẪU RIÊNG','Quét QR vào TikTok Shop','Nhắn Shop để đặt mẫu']);
+ console.log('PASS exported footer and QR contain only configured text, no internal warning drawn');
  await p.locator('#promo-toggle').click();console.log('PASS internal TikTok QR preview and export, not original PDF');
  if(process.env.SAMPLE_SHOPEE){await p.locator('#file').setInputFiles(process.env.SAMPLE_SHOPEE);await p.locator('#status').filter({hasText:'Đã đọc 79'}).waitFor({timeout:90000});assert.match(await p.locator('#summary').innerText(),/dịch vụ: 64/);assert.match(await p.locator('#summary').innerText(),/khác: 15/);assert.match(await p.locator('#kind').innerText(),/Shopee/);}
  const fakeQR=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,128);x.fillStyle='#000';x.fillRect(16,16,32,32);x.fillRect(80,80,32,32);return c.toDataURL('image/png').split(',')[1];});

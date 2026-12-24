@@ -1,6 +1,6 @@
 <!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LazPee Watermark</title><link rel="stylesheet" href="style.css"><script src="vendor/pdf-lib.min.js" defer></script><script src="vendor/qrcode.js" defer></script><script type="module" src="editor.mjs"></script>
 <body class="sidepanel compact-panel">
-<header><strong class="brand"><img src="icons/icon-48.png" alt="" class="brand-icon">LAZPEE <span>WATERMARK</span></strong><small>v1.2.5</small></header>
+<header><strong class="brand"><img src="icons/icon-48.png" alt="" class="brand-icon">LAZPEE <span>WATERMARK</span></strong><small>v1.2.6</small></header>
 <nav class="panel-tabs" role="tablist" aria-label="Chức năng">
   <button id="tab-main" role="tab" aria-selected="true" data-view="main">In</button>
   <button id="tab-settings" role="tab" aria-selected="false" data-view="settings">Cài đặt</button>
@@ -16,7 +16,7 @@
     <div class="more-actions"><button id="export" class="secondary" disabled>Tải PDF nội bộ</button><button id="open-internal" class="secondary" disabled>Mở PDF nội bộ</button></div>
     <button id="original-btn" hidden disabled>In PDF gốc</button><button id="print-internal" hidden disabled>In trực tiếp</button>
   </section>
-  <div class="small-note">Bản chỉnh có nhãn PHIẾU NỘI BỘ, không thay đổi tài liệu Sapo. Vận đơn giao hàng dùng PDF gốc.</div>
+  <div class="small-note">Bản tùy chỉnh chỉ dùng nội bộ. Không thay đổi tài liệu Sapo. Vận đơn giao hàng dùng PDF gốc.</div>
 </div>
 <div class="panel-content" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
   <section><h2>Nguồn PDF</h2><label id="auto-label"><input type="checkbox" id="auto"> Tự nhận PDF của tab đang mở</label><label><input type="checkbox" id="auto-apply"> Tự áp dụng bản nội bộ khi đủ điều kiện</label><p>Chỉ khi toàn bộ trang được nhận diện và đã bật mẫu; không tự gửi lệnh in.</p><input id="url" type="url" placeholder="Dán link PDF Sapo khi cần"><button id="load-url">Mở PDF thủ công</button><label class="file">Hoặc chọn PDF từ máy <input type="file" id="file" accept=".pdf,application/pdf"></label><button id="fallback" class="secondary" disabled>Mở link PDF gốc</button></section>
