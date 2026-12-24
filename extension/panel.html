@@ -1,6 +1,6 @@
 <!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LazPee Watermark</title><link rel="stylesheet" href="style.css"><script src="vendor/pdf-lib.min.js" defer></script><script type="module" src="editor.mjs"></script>
 <body class="sidepanel compact-panel">
-<header><strong class="brand"><img src="icons/icon-48.png" alt="" class="brand-icon">LAZPEE <span>WATERMARK</span></strong><small>v1.2.1</small></header>
+<header><strong class="brand"><img src="icons/icon-48.png" alt="" class="brand-icon">LAZPEE <span>WATERMARK</span></strong><small>v1.2.2</small></header>
 <nav class="panel-tabs" role="tablist" aria-label="Chức năng">
   <button id="tab-main" role="tab" aria-selected="true" data-view="main">In</button>
   <button id="tab-settings" role="tab" aria-selected="false" data-view="settings">Cài đặt</button>
@@ -8,7 +8,7 @@
 </nav>
 <div id="status" class="panel-status" role="status">Mở link PDF Sapo để bắt đầu.</div>
 <div class="panel-content" id="view-main" role="tabpanel" aria-labelledby="tab-main">
-  <section class="batch-card"><div class="batch-caption">LÔ PHIẾU ĐANG MỞ</div><div id="batch-count" class="batch-count"><span id="batch-number">0</span> <small>trang</small></div><div id="summary">Chưa nhận diện PDF</div><span id="batch-mode" class="mode-pill">PDF gốc</span></section>
+  <section class="batch-card"><div class="batch-caption">LÔ PHIẾU ĐANG MỞ</div><div id="batch-count" class="batch-count"><span id="batch-number">0</span> <small>trang</small></div><div id="summary">Chưa nhận diện PDF</div><span id="batch-mode" class="mode-pill">PDF gốc</span> <span id="auto-pill" class="mode-pill">Tự áp dụng: Tắt</span></section>
   <section class="quick-actions">
     <button id="apply-current" disabled>Áp dụng trong tab PDF</button>
     <button id="restore-current" class="secondary" disabled>Khôi phục PDF gốc</button>
@@ -19,7 +19,7 @@
   <div class="small-note">Bản chỉnh có nhãn PHIẾU NỘI BỘ, không thay đổi tài liệu Sapo. Vận đơn giao hàng dùng PDF gốc.</div>
 </div>
 <div class="panel-content" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
-  <section><h2>Nguồn PDF</h2><label id="auto-label"><input type="checkbox" id="auto"> Tự nhận PDF của tab đang mở</label><input id="url" type="url" placeholder="Dán link PDF Sapo khi cần"><button id="load-url">Mở PDF thủ công</button><label class="file">Hoặc chọn PDF từ máy <input type="file" id="file" accept=".pdf,application/pdf"></label><button id="fallback" class="secondary" disabled>Mở link PDF gốc</button></section>
+  <section><h2>Nguồn PDF</h2><label id="auto-label"><input type="checkbox" id="auto"> Tự nhận PDF của tab đang mở</label><label><input type="checkbox" id="auto-apply"> Tự áp dụng bản nội bộ cho lô mới</label><p>Chỉ khi toàn bộ trang được nhận diện và đã bật mẫu; không tự gửi lệnh in.</p><input id="url" type="url" placeholder="Dán link PDF Sapo khi cần"><button id="load-url">Mở PDF thủ công</button><label class="file">Hoặc chọn PDF từ máy <input type="file" id="file" accept=".pdf,application/pdf"></label><button id="fallback" class="secondary" disabled>Mở link PDF gốc</button></section>
   <section><h2>Mẫu footer</h2><label>Mẫu đang chỉnh<select id="preset"><option value="tiktok">TikTok</option><option value="shopee-service">Shopee • dịch vụ</option><option value="shopee-other">Shopee • khác</option></select></label><label><input type="checkbox" id="enabled"> Áp dụng mẫu này</label><label>Nội dung shop<textarea id="custom" rows="3" maxlength="160" placeholder="Nhập tên, ghi chú nội bộ..."></textarea></label><div class="fields"><label>X (%)<input id="x" type="number" min="0" max="95" step=".1"></label><label>Y (%)<input id="y" type="number" min="0" max="95" step=".1"></label><label>Rộng (%)<input id="w" type="number" min="3" max="100" step=".1"></label><label>Cao (%)<input id="h" type="number" min="2.5" max="100" step=".1"></label></div><button id="save">Lưu mẫu</button><button id="reset" class="secondary">Mặc định</button></section>
   <section><h2>Xem trước mẫu</h2><p>Kéo vùng xanh để chỉnh footer.</p><div class="bar"><button id="prev" class="secondary" disabled>←</button><span id="page">0 / 0</span><button id="next" class="secondary" disabled>→</button><span id="kind"></span><label><input type="checkbox" id="preview" checked> Bản chỉnh</label></div><div id="paper"><canvas id="original"></canvas><canvas id="overlay" aria-label="Kéo vùng thay footer"></canvas><div id="empty">Chọn PDF để xem trước</div></div></section>
 </div>

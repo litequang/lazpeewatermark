@@ -34,11 +34,26 @@ try{
  const frameSrc=await originalTab.locator('#viewer').getAttribute('src');assert.match(frameSrc,/^blob:chrome-extension:/);
  const generated=await originalTab.evaluate(async u=>Array.from(new Uint8Array(await (await fetch(u.split('#')[0])).arrayBuffer())),frameSrc);
  const changed=await PDFDocument.load(Uint8Array.from(generated));assert.equal(changed.getTitle(),'LazPee - PHIẾU NỘI BỘ');assert.equal(changed.getPageCount(),(await PDFDocument.load(doc)).getPageCount());
- assert.equal(await panel.locator('#restore-current').isEnabled(),true);
+ await panel.waitForFunction(()=>!document.querySelector('#restore-current').disabled,undefined,{timeout:15000});assert.equal(await panel.locator('#restore-current').isEnabled(),true);
  await panel.evaluate(()=>document.querySelector('#restore-current').click());
  await originalTab.waitForURL(fake,{timeout:30000});await originalTab.getByText('ORIGINAL PDF TAB').waitFor();
- assert.equal(await panel.locator('#restore-current').isEnabled(),false);
+ await panel.waitForFunction(()=>document.querySelector('#restore-current').disabled,undefined,{timeout:15000});assert.equal(await panel.locator('#restore-current').isEnabled(),false);
  console.log('PASS native-tab local PDF replacement and restore original');
+ // New lot automatically previews only after explicit opt-in. Restoring it
+ // suppresses re-application for that exact link in this tab.
+ await panel.evaluate(()=>document.querySelector('#tab-settings').click());
+ await panel.evaluate(()=>document.querySelector('#auto-apply').click());
+ await panel.locator('#status').filter({hasText:'Đã bật tự áp dụng'}).waitFor({timeout:15000});
+ await panel.evaluate(()=>document.querySelector('#tab-main').click());
+ const fake2=fake.replace('fixture=1','fixture=2');
+ await ctx.route(fake2,async route=>{if(route.request().resourceType()==='document'){await route.fulfill({contentType:'text/html',body:'ORIGINAL PDF TAB 2'});}else await route.fulfill({contentType:'application/pdf',body:doc});});
+ await originalTab.goto(fake2).catch(()=>{});
+ await originalTab.waitForURL(/chrome-extension:\/\/[^/]+\/viewer\.html#/,{timeout:30000});
+ await originalTab.locator('#view-status').filter({hasText:'Dùng nút máy in'}).waitFor({timeout:30000});
+ await originalTab.locator('#restore').click();
+ await originalTab.waitForURL(fake2,{timeout:30000});await originalTab.getByText('ORIGINAL PDF TAB 2').waitFor();
+ await new Promise(r=>setTimeout(r,800));assert.equal(originalTab.url(),fake2);
+ console.log('PASS explicit auto apply on new lot and no reapply after restore');
 
  const other=await ctx.newPage();await other.bringToFront();await other.goto('about:blank');await panel.locator('#status').filter({hasText:'Chọn lại tab PDF'}).waitFor({timeout:30000});assert.equal(await panel.locator('#apply-current').isEnabled(),false);
  await panel.close();await originalTab.close();await other.close();await p.bringToFront();

@@ -10,4 +10,4 @@ chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
   return true;
 });
 
-chrome.tabs.onRemoved.addListener(id=>chrome.storage.session.remove('lazpee-preview:'+id).catch(()=>{}));
+chrome.tabs.onRemoved.addListener(id=>chrome.storage.session.remove(['lazpee-preview:'+id,'lazpee-skip:'+id]).catch(()=>{}));

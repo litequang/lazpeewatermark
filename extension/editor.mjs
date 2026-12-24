@@ -5,7 +5,7 @@ import {printPdfHere} from './print.mjs';
 import {previewKey,currentUrl,ownsPreview,canApply} from './preview.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
 const $=i=>document.getElementById(i), orig=$('original'), overlay=$('overlay');
-let pdf,bytes,pages=[],index=0,presets=structuredClone(DEFAULTS),busy=false,renderTask=null,seq=0,drag=null,sourceUrl=null,stale=false,manual=false,queued=null,autoEnabled=true,panelMode=location.pathname.endsWith('/panel.html'),panelWindow=null,selectedSource=null,activePdfTab=null,activePreview=null;
+let pdf,bytes,pages=[],index=0,presets=structuredClone(DEFAULTS),busy=false,renderTask=null,seq=0,drag=null,sourceUrl=null,stale=false,manual=false,queued=null,autoEnabled=true,panelMode=location.pathname.endsWith('/panel.html'),panelWindow=null,selectedSource=null,autoApply=false,activePdfTab=null,activePreview=null;
 const storage=globalThis.chrome?.storage;
 const status=t=>$('status').textContent=t;
 const extensionBase=()=>globalThis.chrome?.runtime?.getURL('')||'chrome-extension://unavailable/';
@@ -63,10 +63,24 @@ $('open-internal').onclick=()=>{if(busy||!bytes||stale||!confirmInternal())retur
 // Replace only the selected, validated Sapo PDF tab, with a distinct local PDF.
 // The existing shipping-label bytes and S3 object are never modified.
 async function getRecord(tabId){return tabId!=null?(await storage.session.get(previewKey(tabId)))[previewKey(tabId)]||null:null;}
-async function currentTab(){return (await chrome.tabs.query({active:true,windowId:panelWindow}))[0];}
-$('apply-current').onclick=()=>{
- if(busy||!panelMode||!bytes||stale||!confirmInternal())return;
- run(async()=>{
+async function verifiedPreviewTab(t,rec){
+ if(!t||!rec||ownsPreview(t,rec,extensionBase()))return t;
+ // Chrome may withhold URL for the extension viewer tab. Reach ONLY the exact
+ // expected same-extension document, and never accept a different visible/pending URL.
+ const expected=rec.viewerUrl;
+ if(!expected?.startsWith(extensionBase()+'viewer.html#'))return t;
+ const raw=currentUrl(t);
+ if(raw&&raw!==expected&&raw!==expected.split('#')[0])return t;
+ try{
+   const proof=await chrome.runtime.sendMessage({type:'verify-viewer',tabId:t.id,viewerUrl:expected});
+   if(proof?.ok&&proof.tabId===t.id&&proof.viewerUrl===expected)return {...t,url:expected,pendingUrl:undefined};
+ }catch{}
+ return t;
+}
+async function currentTab(){const t=(await chrome.tabs.query({active:true,windowId:panelWindow}))[0];return verifiedPreviewTab(t,await getRecord(t?.id));}
+async function applyToCurrent(automatic=false){
+ if(busy||!panelMode||!bytes||stale||(!automatic&&!confirmInternal()))return;
+ return run(async()=>{
    const target=await currentTab(),record=await getRecord(target?.id),original=sourceUrl;
    if(!canApply(target,original,record,extensionBase()))throw Error('Chọn đúng tab PDF Sapo đang in.');
    status('Đang tạo PDF nội bộ cho tab hiện tại…');const out=await makeInternal();
@@ -81,26 +95,35 @@ $('apply-current').onclick=()=>{
      await chrome.tabs.update(now.id,{url:viewerUrl});
      activePreview=rec;activePdfTab={...now,url:viewerUrl,pendingUrl:viewerUrl};selectedSource=original;stale=false;
      if(previous?.blobUrl&&previous.blobUrl!==blobUrl)setTimeout(()=>URL.revokeObjectURL(previous.blobUrl),60000);
-     status('Đang xem PHIẾU NỘI BỘ tại tab PDF. Bấm nút máy in trong trình xem PDF.');
+     status((automatic?'Đã tự áp dụng. ':'')+'Đang xem PHIẾU NỘI BỘ tại tab PDF. Bấm nút máy in trong trình xem PDF.');
    }catch(e){URL.revokeObjectURL(blobUrl);if(previous)await storage.session.set({[key]:previous});else await storage.session.remove(key);throw e;}
  });
-};
+}
+$('apply-current').onclick=()=>applyToCurrent(false);
 $('restore-current').onclick=()=>run(async()=>{
  const tab=await currentTab(),rec=await getRecord(tab?.id);
  if(!ownsPreview(tab,rec,extensionBase()))throw Error('Không phải tab PDF nội bộ đang áp dụng.');
- const original=validateUrl(rec.source);await chrome.tabs.update(tab.id,{url:original});await storage.session.remove(previewKey(tab.id));setTimeout(()=>URL.revokeObjectURL(rec.blobUrl),60000);activePreview=null;activePdfTab={...tab,url:original,pendingUrl:original};selectedSource=original;stale=sourceUrl!==original;
+ const original=validateUrl(rec.source);await storage.session.set({['lazpee-skip:'+tab.id]:original});await chrome.tabs.update(tab.id,{url:original});await storage.session.remove(previewKey(tab.id));setTimeout(()=>URL.revokeObjectURL(rec.blobUrl),60000);activePreview=null;activePdfTab={...tab,url:original,pendingUrl:original};selectedSource=original;stale=sourceUrl!==original;
  status('Đã quay về PDF gốc của Sapo.');
 });
 async function capture(url){
  if(!autoEnabled||!panelMode)return;let u;try{u=validateUrl(url);}catch{return;}
  if(busy){queued=u;stale=true;return;}if(sourceUrl===u&&pdf&&!stale)return;
  manual=false;$('url').value=u;await fromUrl(u);
+ if(!autoApply||stale||sourceUrl!==u||selectedSource!==u||!pdf)return;
+ const t=await currentTab();if(!canApply(t,u,null,extensionBase()))return;
+ if((await storage.session.get('lazpee-skip:'+t.id))['lazpee-skip:'+t.id]===u){status('Đã giữ PDF gốc theo yêu cầu khôi phục.');return;}
+ const {presets:saved,presetVersion}=await storage.local.get(['presets','presetVersion']);
+ const savedPresets=migratePresets(saved,presetVersion);
+ if(Object.keys(savedPresets).some(k=>savedPresets[k].text!==presets[k]?.text||savedPresets[k].enabled!==presets[k]?.enabled||['x','y','w','h'].some(f=>Math.abs(savedPresets[k][f]-presets[k]?.[f])>0.0001))){status('Lưu mẫu trong Cài đặt trước khi tự áp dụng.');return;}
+ if(!pages.length||pages.some(k=>k==='unknown'||!savedPresets[k]?.enabled)){status('Giữ PDF gốc: có trang chưa nhận diện hoặc mẫu chưa bật.');return;}
+ await applyToCurrent(true);
 }
 async function followTab(tab){
  if(!panelMode||!globalThis.chrome?.tabs)return;
- const t=tab||await currentTab();
+ let t=tab||await currentTab();
  if(!t?.active||t.windowId!==panelWindow)return;
- activePdfTab=t;activePreview=await getRecord(t.id);
+ activePreview=await getRecord(t.id);t=await verifiedPreviewTab(t,activePreview);activePdfTab=t;
  if(ownsPreview(t,activePreview,extensionBase())){
    selectedSource=validateUrl(activePreview.source);queued=null;
    if(autoEnabled&&(sourceUrl!==selectedSource||!pdf)){manual=false;$('url').value=selectedSource;await fromUrl(selectedSource);}
@@ -133,21 +156,33 @@ async function makeCard(){drawCard();const doc=await PDFLib.PDFDocument.create()
 $('qr-export').onclick=()=>run(async()=>{if(!qrBitmap)return;const out=await makeCard();const u=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));const a=document.createElement('a');a.href=u;a.download='The-Lien-He-Rieng-60x25mm.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);status('Đã xuất thẻ QR riêng. Quét thử QR trên bản in trước khi sử dụng.');});
 $('qr-print').onclick=()=>run(async()=>{if(!qrBitmap)return;await printPdfHere(pdfjs,await makeCard(),status);});
 drawCard();
+function updateAutoPill(){const pill=$('auto-pill');if(pill)pill.textContent='Tự áp dụng: '+(autoApply?'Bật':'Tắt');$('auto-apply').checked=autoApply;}
+$('auto-apply').onchange=async()=>{
+ const enable=$('auto-apply').checked;
+ if(enable&&!confirm('Tự hiển thị PHIẾU NỘI BỘ cho lô PDF mới đã nhận diện đầy đủ. Không dùng bản này giao vận chuyển, không tự gửi lệnh in. Bật chế độ này?')){$('auto-apply').checked=false;return;}
+ try{await storage.local.set({autoApplyInternal:enable});autoApply=enable;updateAutoPill();status(enable?'Đã bật tự áp dụng cho lô PDF mới đủ điều kiện.':'Đã tắt tự áp dụng.');}
+ catch(e){updateAutoPill();status('Không lưu được chế độ: '+e.message);}
+};
 function showView(view){
  for(const btn of document.querySelectorAll('[data-view]')){const active=btn.dataset.view===view;btn.setAttribute('aria-selected',String(active));const section=$('view-'+btn.dataset.view);if(section)section.hidden=!active;}
  if(view==='settings')draw();
 }
 for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>showView(btn.dataset.view);
 async function init(){
- const local=storage?.local?await storage.local.get(['presets','presetVersion','autoCapture']):{presets:JSON.parse(localStorage.getItem('presets')||'null'),presetVersion:Number(localStorage.getItem('presetVersion'))};
+ const local=storage?.local?await storage.local.get(['presets','presetVersion','autoCapture','autoApplyInternal']):{presets:JSON.parse(localStorage.getItem('presets')||'null'),presetVersion:Number(localStorage.getItem('presetVersion'))};
  presets=migratePresets(local.presets,local.presetVersion);syncFields();
  if(storage?.local&&local.presetVersion!==1)await storage.local.set({presets,presetVersion:1});
  $('auto-label').hidden=!globalThis.chrome?.tabs;
- autoEnabled=local.autoCapture!==false;$('auto').checked=autoEnabled;setBusy(false);
+ autoEnabled=local.autoCapture!==false;autoApply=local.autoApplyInternal===true;updateAutoPill();$('auto').checked=autoEnabled;setBusy(false);
  if(panelMode&&globalThis.chrome?.tabs){
    panelWindow=(await chrome.windows.getCurrent()).id;
    chrome.tabs.onActivated.addListener(info=>{if(info.windowId===panelWindow)followTab().catch(e=>status(e.message));});
    chrome.tabs.onUpdated.addListener((id,change,tab)=>{if(tab.active&&tab.windowId===panelWindow&&(change.url||change.status==='complete'))followTab(tab).catch(e=>status(e.message));});
+   chrome.runtime.onMessage.addListener((msg,sender)=>{
+     if(msg?.type==='viewer-ready'&&sender.id===chrome.runtime.id&&sender.url?.startsWith(extensionBase()+'viewer.html')){
+       followTab().catch(e=>status(e.message));
+     }
+   });
    await followTab();
  }
 }
