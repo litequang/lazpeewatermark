@@ -23,5 +23,5 @@ jobs:
         run: CHROMIUM="$RUNNER_TEMP/chrome/chrome-linux64/chrome" npm run test:browser
       - uses: actions/upload-artifact@v4
         with:
-          name: LazPeeWatermark-1.2.3
-          path: dist/LazPeeWatermark-1.2.3.zip
+          name: LazPeeWatermark-1.2.4
+          path: dist/LazPeeWatermark-1.2.4.zip

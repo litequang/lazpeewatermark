@@ -1,4 +1,4 @@
-# LazPee Watermark v1.2.3
+# LazPee Watermark v1.2.4
 
 Chrome/Edge MV3 side panel local-first. Phiếu nội bộ tùy chỉnh và thẻ QR riêng; vận đơn giao hàng luôn dùng PDF gốc.
 
@@ -6,7 +6,7 @@ Chrome/Edge MV3 side panel local-first. Phiếu nội bộ tùy chỉnh và th�
 
 1. Giải nén ZIP, vào chrome://extensions, bật Developer mode, Load unpacked; nếu đang dùng 1.1.x thì chép đè thư mục đang cài rồi Reload để giữ cấu hình.
 2. Mở side panel LazPee, Sapo in hàng loạt như bình thường. Extension tự nhận PDF đang mở. Tab **In** mặc định chỉ có số trang/phân loại và thao tác nhanh. Tab **Cài đặt** chứa tự nhận, nguồn PDF thủ công, nội dung, tọa độ và preview. Tab **Thẻ QR** dùng để tạo thẻ riêng.
-3. Bấm **Áp dụng trong tab PDF** khi đang ở đúng tab Sapo, xác nhận bản nội bộ. Extension tạo bản sao PDF cục bộ và mở trình xem PDF nội bộ ngay trong tab hiện tại (trang viewer.html của extension chứa iframe PDF native); dùng thanh công cụ PDF Chrome trong viewer, không cần mở tab khác. Địa chỉ sẽ là trang xem của extension, không giả mạo URL Sapo. Nếu viewer nhúng không hiện nút in thì dùng liên kết Mở PDF nội bộ trên thanh đầu trang. Có thể bật/tắt Tự áp dụng trực tiếp trên tab In hoặc trong Cài đặt (đồng bộ trạng thái) (mặc định tắt, cần xác nhận lần bật). Chỉ tự áp dụng nếu toàn bộ trang nhận diện và mẫu đã bật/lưu; mẫu lạ hoặc không đủ điều kiện giữ nguyên PDF gốc. Khôi phục xong không tự áp lại đúng link đó trong tab. Không tự gửi lệnh in. Bản chỉnh ghi PHIẾU NỘI BỘ và title PDF riêng; không dùng bản chỉnh để bàn giao vận chuyển.
+3. Bấm **Áp dụng trong tab PDF** khi đang ở đúng tab Sapo, xác nhận bản nội bộ. Extension tạo bản sao PDF cục bộ và mở trình xem PDF nội bộ ngay trong tab hiện tại (trang viewer.html của extension chứa iframe PDF native); dùng thanh công cụ PDF Chrome trong viewer, không cần mở tab khác. Địa chỉ sẽ là trang xem của extension, không giả mạo URL Sapo. Nếu viewer nhúng không hiện nút in thì dùng liên kết Mở PDF nội bộ trên thanh đầu trang. Có thể bật/tắt Tự áp dụng trực tiếp trên tab In hoặc trong Cài đặt (đồng bộ trạng thái) (mặc định tắt, cần xác nhận lần bật). Bật tự áp dụng sẽ kiểm tra cả lô PDF đang mở, các lô mới và lô sau khi lưu mẫu; đồng thời tự bật nhận diện nếu đang tắt. Chỉ tự áp dụng nếu toàn bộ trang nhận diện và mẫu đã bật/lưu; màn hình báo số trang theo mẫu chưa bật/không nhận diện được và giữ PDF gốc. Khôi phục xong không tự áp lại đúng link đó trong tab. Không tự gửi lệnh in. Bản chỉnh ghi PHIẾU NỘI BỘ và title PDF riêng; không dùng bản chỉnh để bàn giao vận chuyển.
 4. **Khôi phục PDF gốc** đưa đúng tab về link gốc ban đầu. Cũng có thể dùng Back nếu đóng panel. Không sửa file trên S3, không thay dữ liệu đơn. Nếu thiết bị không hỗ trợ PDF viewer nhúng, dùng Mở PDF nội bộ hoặc Tải PDF nội bộ. Nút in trong iframe ở bản trước có thể không chạy trên Windows, không còn là thao tác chính của panel.
 5. Mặc định X 3,5%, Y 92,6%, rộng 93%, cao 6%. Mẫu Shopee khác tắt mặc định; giữ cấu hình riêng từng mẫu. Mẫu chưa nhận dạng giữ nguyên. Thẻ QR 60×25 mm xuất riêng, không đè vào mã QR/mã vận chuyển của sàn.
 
@@ -25,7 +25,7 @@ npm run build
 npm run test:browser
 ```
 
-ZIP: `dist/LazPeeWatermark-1.2.3.zip`. CI mô phỏng hai tab nguồn bằng Chrome for Testing MV3, xác minh tab In mặc định, chuyển tab cài đặt, link nguồn, mở viewer cục bộ trong cùng tab, khôi phục và khóa lô cũ; không có tài liệu thật. Chưa nghiệm thu máy in/Chrome Windows. Icon vector nguồn ở assets/lazpee-watermark.svg.
+ZIP: `dist/LazPeeWatermark-1.2.4.zip`. CI mô phỏng hai tab nguồn bằng Chrome for Testing MV3, xác minh tab In mặc định, chuyển tab cài đặt, link nguồn, mở viewer cục bộ trong cùng tab, khôi phục và khóa lô cũ; không có tài liệu thật. Chưa nghiệm thu máy in/Chrome Windows. Icon vector nguồn ở assets/lazpee-watermark.svg.
 
 ## Lịch sử khảo sát
 

@@ -42,14 +42,14 @@ try{
  // New lot automatically previews only after explicit opt-in. Restoring it
  // suppresses re-application for that exact link in this tab.
  await panel.evaluate(()=>document.querySelector('#auto-pill').click());
- await panel.locator('#status').filter({hasText:'Đã bật tự áp dụng'}).waitFor({timeout:15000});
+ await panel.waitForFunction(()=>document.querySelector('#auto-pill').getAttribute('aria-pressed')==='true',undefined,{timeout:15000});
  assert.equal(await panel.locator('#auto-pill').getAttribute('aria-pressed'),'true');
  assert.equal(await panel.locator('#auto-apply').isChecked(),true);
  await panel.evaluate(()=>document.querySelector('#auto-pill').click());
  await panel.locator('#status').filter({hasText:'Đã tắt tự áp dụng'}).waitFor({timeout:15000});
  assert.equal(await panel.locator('#auto-pill').getAttribute('aria-pressed'),'false');assert.equal(await panel.locator('#auto-apply').isChecked(),false);
  await panel.evaluate(()=>document.querySelector('#auto-pill').click());
- await panel.locator('#status').filter({hasText:'Đã bật tự áp dụng'}).waitFor({timeout:15000});
+ await panel.waitForFunction(()=>document.querySelector('#auto-pill').getAttribute('aria-pressed')==='true',undefined,{timeout:15000});
  console.log('PASS one-click main auto toggle synchronizes settings');
  const fake2=fake.replace('fixture=1','fixture=2');
  await ctx.route(fake2,async route=>{if(route.request().resourceType()==='document'){await route.fulfill({contentType:'text/html',body:'ORIGINAL PDF TAB 2'});}else await route.fulfill({contentType:'application/pdf',body:doc});});
@@ -60,6 +60,19 @@ try{
  await originalTab.waitForURL(fake2,{timeout:30000});await originalTab.getByText('ORIGINAL PDF TAB 2').waitFor();
  await new Promise(r=>setTimeout(r,800));assert.equal(originalTab.url(),fake2);
  console.log('PASS explicit auto apply on new lot and no reapply after restore');
+ // Enable after the PDF is already loaded; no manual Apply click needed.
+ await panel.evaluate(()=>document.querySelector('#auto-pill').click());
+ await panel.waitForFunction(()=>document.querySelector('#auto-pill').getAttribute('aria-pressed')==='false',undefined,{timeout:15000});
+ const fake3=fake.replace('fixture=1','fixture=3');
+ await ctx.route(fake3,async route=>{if(route.request().resourceType()==='document'){await route.fulfill({contentType:'text/html',body:'ORIGINAL PDF TAB 3'});}else await route.fulfill({contentType:'application/pdf',body:doc});});
+ await originalTab.goto(fake3);await originalTab.getByText('ORIGINAL PDF TAB 3').waitFor();
+ await panel.locator('#status').filter({hasText:'Đã đọc'}).waitFor({timeout:30000});
+ await panel.evaluate(()=>document.querySelector('#auto-pill').click());
+ await originalTab.waitForURL(/chrome-extension:\/\/[^/]+\/viewer\.html#/,{timeout:30000});
+ await originalTab.locator('#view-status').filter({hasText:'Dùng nút máy in'}).waitFor({timeout:30000});
+ await originalTab.locator('#restore').click();await originalTab.waitForURL(fake3,{timeout:30000});
+ await new Promise(r=>setTimeout(r,800));assert.equal(originalTab.url(),fake3);
+ console.log('PASS enable auto after current source has loaded');
 
  const other=await ctx.newPage();await other.bringToFront();await other.goto('about:blank');await panel.locator('#status').filter({hasText:'Chọn lại tab PDF'}).waitFor({timeout:30000});assert.equal(await panel.locator('#apply-current').isEnabled(),false);
  await panel.close();await originalTab.close();await other.close();await p.bringToFront();
