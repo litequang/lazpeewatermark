@@ -1,6 +1,8 @@
-# LazPee Watermark v1.1.0
+# LazPee Watermark v1.1.1
 
 Chrome/Edge MV3, bảng bên phải như In Ơi, xử lý local-first. Chỉ tùy chỉnh bản nội bộ; vận đơn chính thức giữ nguyên.
+
+Bản 1.1.1 bổ sung icon phiếu in + giọt watermark, PNG 16/24/32/48/128 px và biểu tượng trong header. Không thay đổi luồng xử lý hoặc quyền extension. SVG nguồn: assets/lazpee-watermark.svg.
 
 ## Cài và dùng
 
@@ -25,7 +27,7 @@ npm run build
 npm run test:browser
 ```
 
-ZIP: `dist/LazPeeWatermark-1.1.0.zip`. CI kiểm thử Chrome MV3 thực với nguồn giả lập: cấu hình side panel, nhận PDF tab hiện hành, giữ URL, khóa lô cũ, editor và callback in (stub hộp thoại OS). Kiểm thử khổ PDF, preview, QR card riêng. Cần nghiệm thu side panel và hộp thoại in thực trên Chrome Windows, so sánh/quét mã in nhiệt với PDF gốc trước khi sử dụng. Không sao lưu dữ liệu thật vào CI.
+ZIP: `dist/LazPeeWatermark-1.1.1.zip`. CI kiểm thử Chrome MV3 thực với nguồn giả lập: cấu hình side panel, nhận PDF tab hiện hành, giữ URL, khóa lô cũ, editor và callback in (stub hộp thoại OS). Kiểm thử khổ PDF, preview, QR card riêng. Cần nghiệm thu side panel và hộp thoại in thực trên Chrome Windows, so sánh/quét mã in nhiệt với PDF gốc trước khi sử dụng. Không sao lưu dữ liệu thật vào CI.
 
 ## Lịch sử khảo sát
 

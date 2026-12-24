@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LazPee Watermark",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Bảng bên phải tự nhận PDF Sapo, in bản nội bộ và giữ vận đơn gốc.",
   "permissions": [
     "storage",
@@ -13,7 +13,13 @@
     "https://s3-ap-southeast-1.amazonaws.com/*"
   ],
   "action": {
-    "default_title": "Mở LazPee Watermark"
+    "default_title": "Mở LazPee Watermark",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "24": "icons/icon-24.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
   },
   "background": {
     "service_worker": "worker.js",
@@ -25,5 +31,12 @@
   "minimum_chrome_version": "116",
   "side_panel": {
     "default_path": "panel.html"
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "24": "icons/icon-24.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
   }
 }

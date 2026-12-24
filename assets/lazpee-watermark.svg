@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#153653"/>
+      <stop offset="1" stop-color="#087d80"/>
+    </linearGradient>
+    <linearGradient id="sheet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#e7f5f2"/>
+    </linearGradient>
+  </defs>
+  <!-- Full-bleed, high-contrast silhouette for the Chrome toolbar. -->
+  <rect x="4" y="4" width="120" height="120" rx="29" fill="url(#bg)"/>
+  <path d="M35 22h44l20 20v55a9 9 0 0 1-9 9H35a9 9 0 0 1-9-9V31a9 9 0 0 1 9-9Z" fill="#072d3d" opacity=".28" transform="translate(2 4)"/>
+  <path d="M34 19h43l19 19v56a9 9 0 0 1-9 9H34a9 9 0 0 1-9-9V28a9 9 0 0 1 9-9Z" fill="url(#sheet)"/>
+  <path d="M77 19v13a6 6 0 0 0 6 6h13Z" fill="#b7dfd9"/>
+  <!-- Stylized shipping-label barcode (not machine-readable). -->
+  <path d="M38 43v23m8-23v23m11-23v23m8-23v23m10-23v23m7-23v23" stroke="#193b50" stroke-width="4" stroke-linecap="round"/>
+  <path d="M38 76h37M38 86h24" stroke="#7aa7a9" stroke-width="5" stroke-linecap="round"/>
+  <!-- Teal watermark droplet badge, intentionally large at 16 px. -->
+  <circle cx="94" cy="94" r="24" fill="#123e4d"/>
+  <circle cx="94" cy="94" r="20" fill="#13b6a0"/>
+  <path d="M94 79c-4 7-10 12-10 18a10 10 0 0 0 20 0c0-6-6-11-10-18Z" fill="#fff"/>
+  <path d="M89 96a5 5 0 0 0 5 6" stroke="#b6efdf" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+</svg>

@@ -29,3 +29,11 @@ for (const [name,expected] of [['tiktok',7],['shopee',79]]){
  await d.destroy();console.log(name,counts);assert.equal(Object.entries(counts).filter(([k])=>k.startsWith(name)).reduce((a,[k,v])=>a+v,0),expected);
 }
 console.log('PASS classification and URL checks');
+const manifest=JSON.parse(fs.readFileSync(new URL('../extension/manifest.json',import.meta.url),'utf8'));
+for(const [size,icon] of Object.entries(manifest.icons)){
+ const png=fs.readFileSync(new URL('../extension/'+icon,import.meta.url));
+ assert.equal(png.subarray(1,4).toString(),'PNG');
+ assert.equal(png.readUInt32BE(16),Number(size));assert.equal(png.readUInt32BE(20),Number(size));
+}
+for(const [size,icon] of Object.entries(manifest.action.default_icon))assert.equal(manifest.icons[size],icon);
+console.log('PASS Chrome icon sizes and manifest references');
