@@ -2,6 +2,14 @@
 
 Đề xuất kỹ thuật — 24/12/2026. Chưa có extension hoặc tích hợp Seller Center đã kiểm thử.
 
+## Cập nhật khảo sát: in hàng loạt từ Sapo
+
+Luồng thực tế dùng Sapo để sinh tài liệu in của nhiều đơn, không cần truy cập Seller Center từng sàn. Mẫu Shopee đã kiểm tra là tệp PDF hiện có trên Amazon S3, trả HTTP 200 khi đọc trực tiếp URL được cung cấp, gồm 7 trang, cùng khổ gần A6 (298 × 420 pt, khoảng 105 × 148 mm). Mẫu này có cả ảnh và text; không cần dựng lại PDF. Không lưu URL đầy đủ, ID shop, mã đơn hoặc dữ liệu khách trong repo.
+
+Hướng ưu tiên: adapter Sapo cho nút in hiện có. Nhận URL PDF được Sapo trả cho chính thao tác in hiện tại; kiểm tra HTTPS, host chính xác và đường dẫn thuộc bucket `sapo-sale-channels/<sàn>/<id>/shipping_label/<tệp>.pdf` (mẫu đã xác minh chỉ là Shopee); nhận dữ liệu PDF bằng extension page/service worker có host permission hẹp, kiểm định magic bytes, giới hạn dung lượng, không truy cập URL bất kỳ, không đoán ID hay liệt kê bucket. Giữ URL và PDF trong bộ nhớ phiên, không log. R1 có thể dùng nút mở PDF hiện tại / nhập URL được người bán cung cấp, R2 thử tự nhận link khi Sapo mở tab in hoặc tải file; chỉ bật tự động khi đã xác minh hành vi đó. Không gọi lại API tạo nhãn, không chỉnh dữ liệu S3 và không thay viewer cho toàn bộ PDF. Tích hợp TikTok cần xác nhận URL PDF thật từ Sapo, chưa suy diễn từ mẫu ảnh.
+
+Ảnh mẫu TikTok có dải chân trang riêng chứa logo và hai ID (Order ID, Package ID). Không xóa/che dải này. Có khoảng trống biến thiên giữa phần danh sách hàng và chân trang ở mẫu một sản phẩm, nhưng cần kiểm tra từng trang có nhiều sản phẩm và vùng cấm trước khi cân nhắc chèn thông tin liên quan đơn hàng được phép. Vùng trống không đồng nghĩa được quảng cáo; giữ nguyên phiếu gửi hãng, dùng bản nội bộ cho logo/website/liên hệ ngoài sàn.
+
 ## Mục tiêu
 
 Thêm chữ hoặc hình vào bản in chứng từ đơn hàng Shopee và TikTok Shop theo mẫu đã lưu. Tập trung vào thao tác in nhanh, xử lý trên máy người bán, không sửa dữ liệu đơn hàng và không cần backend.
@@ -17,7 +25,7 @@ Tham chiếu: [TikTok Shop — quy định vận chuyển, mục 3.3](https://se
 
 Chrome/Edge extension Manifest V3 độc lập, không bắt buộc cài LazPee Pro:
 
-1. **Nguồn đầu vào:** MVP nhận PDF do người bán tải từ luồng in hiện có (TikTok có tải PDF trong lịch sử in). Sau khi kiểm tra hai sàn thật, bổ sung adapter nhận đúng HTML/PDF/blob từ thao tác in do người bán khởi tạo; không gọi lại API tạo vận đơn hay cập nhật đơn, không giả lập kết quả in.
+1. **Nguồn đầu vào:** MVP nhận PDF do người bán tải từ luồng in hiện có (TikTok có tải PDF trong lịch sử in). Sau khi kiểm tra luồng Sapo thật, bổ sung adapter nhận đúng URL/PDF/blob từ thao tác in do người bán khởi tạo; không gọi lại API tạo vận đơn hay cập nhật đơn, không giả lập kết quả in.
 2. **Nhận diện:** nền tảng, loại chứng từ, kích thước, chiều giấy, mẫu theo hãng vận chuyển, vùng dữ liệu bắt buộc. Không suy đoán rằng mọi trang A6/100×150 mm có cùng bố cục. Mẫu lạ hoặc không chắc chắn: không chèn, giữ bản gốc.
 3. **PDF engine:** dùng pdf-lib (đóng gói nội bộ) để chèn text/font Unicode được cấp phép hoặc PNG trong suốt trực tiếp vào PDF; dùng PDF.js đóng gói nội bộ để xem trước, không raster hóa toàn trang khi xuất PDF. Duy trì số trang, thứ tự, kích thước thực, CropBox, góc xoay; phân biệt trang và từng nhãn trên A4; tọa độ chuẩn hóa theo vùng nhãn, quy đổi mm → point. Không chỉnh file gốc.
 4. **HTML engine (nếu một sàn in HTML):** chèn lớp riêng trong vùng in, CSS @media print / @page, không chèn vào mã vạch hay chỉnh DOM dữ liệu gốc. Chỉ dùng sau khi xác minh đường dẫn in thực.
@@ -38,7 +46,7 @@ Không dựa vào webRequest để thay trực tiếp thân phản hồi PDF: MV
 
 - R0: xem mẫu PDF thật đã ẩn thông tin nhận dạng; xác nhận watermark dùng nội bộ hay dán kiện, kích thước giấy, nội dung cần chèn; khảo sát luồng in lẻ/in hàng loạt và các hãng.
 - R1: editor offline, PDF giả lập, preset local, xem trước/in hoặc tải PDF mới; giữ file gốc.
-- R2: adapter Shopee rồi TikTok, thu tài liệu sẵn có từ luồng in; luôn có fallback bản gốc và không làm thay đổi trạng thái đơn.
+- R2: adapter Sapo (Shopee rồi TikTok), thu tài liệu sẵn có từ luồng in; luôn có fallback bản gốc và không làm thay đổi trạng thái đơn.
 - Test: 1 / 50 / 100 chứng từ, A6 / 100×150 / A4 (nếu mẫu thật hỗ trợ), trang xoay, nhiều layout, trang không nhận ra, nhiều shop, hủy in và in lại. So sánh pixel vùng mã với bản gốc, đọc mã trên PDF trước/sau và quét bằng thiết bị thật trên giấy in nhiệt 203/300 DPI nếu máy hỗ trợ. Giữ số lượng trang/thứ tự và không chèn trùng khi in lại. Mẫu lạ hoặc không đạt kiểm tra: in gốc hoặc dừng để người dùng chọn.
 - Chỉ dùng dữ liệu giả lập trong repo và CI. Nghiệm thu thật trên từng sàn vẫn là bước riêng.
 
