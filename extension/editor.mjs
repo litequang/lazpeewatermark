@@ -73,15 +73,15 @@ $('apply-current').onclick=()=>{
    const now=await currentTab(),previous=await getRecord(now?.id);
    if(now?.id!==target.id||!canApply(now,original,previous,extensionBase()))throw Error('Tab đã thay đổi, chưa áp dụng. Chọn lại đúng tab.');
    const blobUrl=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));
-   const rec={tabId:now.id,source:original,blobUrl};const key=previewKey(now.id);
+   const viewerUrl=chrome.runtime.getURL('viewer.html')+'#'+crypto.randomUUID();const rec={tabId:now.id,source:original,blobUrl,viewerUrl};const key=previewKey(now.id);
    try{
      await storage.session.set({[key]:rec});
      // Recheck the target after creating the local PDF and saving the recoverable source.
      const last=await currentTab();if(last?.id!==now.id||!canApply(last,original,previous,extensionBase()))throw Error('Tab không còn là PDF nguồn.');
-     await chrome.tabs.update(now.id,{url:blobUrl});
-     activePreview=rec;activePdfTab={...now,url:blobUrl,pendingUrl:blobUrl};selectedSource=original;stale=false;
+     await chrome.tabs.update(now.id,{url:viewerUrl});
+     activePreview=rec;activePdfTab={...now,url:viewerUrl,pendingUrl:viewerUrl};selectedSource=original;stale=false;
      if(previous?.blobUrl&&previous.blobUrl!==blobUrl)setTimeout(()=>URL.revokeObjectURL(previous.blobUrl),60000);
-     status('Đang xem PHIẾU NỘI BỘ tại tab PDF. Bấm nút máy in trên thanh Chrome.');
+     status('Đang xem PHIẾU NỘI BỘ tại tab PDF. Bấm nút máy in trong trình xem PDF.');
    }catch(e){URL.revokeObjectURL(blobUrl);if(previous)await storage.session.set({[key]:previous});else await storage.session.remove(key);throw e;}
  });
 };
@@ -105,7 +105,7 @@ async function followTab(tab){
    selectedSource=validateUrl(activePreview.source);queued=null;
    if(autoEnabled&&(sourceUrl!==selectedSource||!pdf)){manual=false;$('url').value=selectedSource;await fromUrl(selectedSource);}
    stale=sourceUrl!==selectedSource||!pdf;setBusy(busy);
-   if(!stale&&!busy)status('Đang xem PHIẾU NỘI BỘ. In bằng nút máy in trên PDF viewer; có thể khôi phục bản gốc.');
+   if(!stale&&!busy)status('Đang xem PHIẾU NỘI BỘ. In bằng nút máy in trong trình xem PDF; có thể khôi phục bản gốc.');
    return;
  }
  let u;try{u=validateUrl(currentUrl(t));}catch{

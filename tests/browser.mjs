@@ -29,9 +29,10 @@ try{
  assert.equal(await panel.locator('#url').inputValue(),fake);assert.equal(originalTab.url(),fake);assert.equal(await panel.locator('#apply-current').isEnabled(),true);
  await panel.evaluate(()=>document.querySelector('#apply-current').click());
  await panel.locator('#status').filter({hasText:'Đang xem PHIẾU NỘI BỘ'}).waitFor({timeout:30000});
- await originalTab.waitForURL(/^blob:chrome-extension:/,{timeout:30000});
- const blobUrl=originalTab.url();
- const generated=await panel.evaluate(async u=>Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer())),blobUrl);
+ await originalTab.waitForURL(/chrome-extension:\/\/[^/]+\/viewer\.html#/,{timeout:30000});
+ await originalTab.locator('#view-status').filter({hasText:'Dùng nút máy in'}).waitFor({timeout:30000});
+ const frameSrc=await originalTab.locator('#viewer').getAttribute('src');assert.match(frameSrc,/^blob:chrome-extension:/);
+ const generated=await originalTab.evaluate(async u=>Array.from(new Uint8Array(await (await fetch(u.split('#')[0])).arrayBuffer())),frameSrc);
  const changed=await PDFDocument.load(Uint8Array.from(generated));assert.equal(changed.getTitle(),'LazPee - PHIẾU NỘI BỘ');assert.equal(changed.getPageCount(),(await PDFDocument.load(doc)).getPageCount());
  assert.equal(await panel.locator('#restore-current').isEnabled(),true);
  await panel.evaluate(()=>document.querySelector('#restore-current').click());
