@@ -3,9 +3,10 @@ import {validateUrl,classify,DEFAULTS,LABELS,clampRect,sourceFromHash,migratePre
 import {configureAuto} from './rules.mjs';
 import {printPdfHere} from './print.mjs';
 import {previewKey,currentUrl,ownsPreview,canApply} from './preview.mjs';
+import {validateTikTokShopUrl,knownPromo,paintPromo} from './promo.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
 const $=i=>document.getElementById(i), orig=$('original'), overlay=$('overlay');
-let pdf,bytes,pages=[],index=0,presets=structuredClone(DEFAULTS),busy=false,renderTask=null,seq=0,drag=null,sourceUrl=null,stale=false,manual=false,queued=null,autoEnabled=true,panelMode=location.pathname.endsWith('/panel.html'),panelWindow=null,selectedSource=null,autoApply=false,autoEvaluating=false,activePdfTab=null,activePreview=null;
+let pdf,bytes,pages=[],promoRects=[],promoLink='',promoEnabled=false,index=0,presets=structuredClone(DEFAULTS),busy=false,renderTask=null,seq=0,drag=null,sourceUrl=null,stale=false,manual=false,queued=null,autoEnabled=true,panelMode=location.pathname.endsWith('/panel.html'),panelWindow=null,selectedSource=null,autoApply=false,autoEvaluating=false,activePdfTab=null,activePreview=null;
 const storage=globalThis.chrome?.storage;
 const status=t=>$('status').textContent=t;
 const extensionBase=()=>globalThis.chrome?.runtime?.getURL('')||'chrome-extension://unavailable/';
@@ -24,15 +25,15 @@ function paintFooter(ctx,r,w,h,outline=false){
  lines.forEach((line,i)=>{ctx.font=(i===0||i===lines.length-1?'bold ':'')+size+'px Arial,sans-serif';ctx.fillText(line,x+rw/2,y+step*(i+.6));});
  ctx.restore();if(outline){ctx.strokeStyle='#16a77e';ctx.lineWidth=2;ctx.strokeRect(x,y,rw,rh);}
 }
-function draw(){const ctx=overlay.getContext('2d');ctx.clearRect(0,0,overlay.width,overlay.height);if(!pdf||!$('preview').checked)return;const r=actualPreset(index);if(r?.enabled)paintFooter(ctx,r,overlay.width,overlay.height,true);if(drag){const q=drag.rect;ctx.strokeStyle='#167b75';ctx.lineWidth=2;ctx.strokeRect(q.x*overlay.width,q.y*overlay.height,q.w*overlay.width,q.h*overlay.height);}}
+function draw(){const ctx=overlay.getContext('2d');ctx.clearRect(0,0,overlay.width,overlay.height);if(!pdf||!$('preview').checked)return;const r=actualPreset(index);if(r?.enabled)paintFooter(ctx,r,overlay.width,overlay.height,true);if(promoEnabled&&promoLink&&promoRects[index])paintPromo(ctx,promoRects[index],overlay.width,overlay.height,promoLink,true);if(drag){const q=drag.rect;ctx.strokeStyle='#167b75';ctx.lineWidth=2;ctx.strokeRect(q.x*overlay.width,q.y*overlay.height,q.w*overlay.width,q.h*overlay.height);}}
 async function render(){if(!pdf)return;const ticket=++seq;if(renderTask){renderTask.cancel();try{await renderTask.promise}catch{}}
  const p=await pdf.getPage(index+1);if(ticket!==seq)return;const vp=p.getViewport({scale:Math.min(2,560/p.getViewport({scale:1}).width)});orig.width=overlay.width=Math.ceil(vp.width);orig.height=overlay.height=Math.ceil(vp.height);$('paper').style.minWidth='0';$('paper').style.minHeight='0';$('empty').hidden=true;
  renderTask=p.render({canvasContext:orig.getContext('2d'),viewport:vp});try{await renderTask.promise}catch(e){if(e.name!=='RenderingCancelledException')throw e;return;}if(ticket!==seq)return;
  $('page').textContent=(index+1)+' / '+pages.length;$('kind').textContent=LABELS[pages[index]];$('prev').disabled=index===0;$('next').disabled=index===pages.length-1;if(pages[index]!=='unknown'){$('preset').value=pages[index];syncFields();}draw();
 }
 async function load(data){if(data.length>60*1024*1024)throw Error('PDF quá 60 MB');if(new TextDecoder().decode(data.slice(0,5))!=='%PDF-')throw Error('Không phải PDF');const task=pdfjs.getDocument({data:new Uint8Array(data),isEvalSupported:false,disableFontFace:false,standardFontDataUrl:new URL('./vendor/standard_fonts/',import.meta.url).href,cMapUrl:new URL('./vendor/cmaps/',import.meta.url).href,cMapPacked:true});const next=await task.promise;if(next.numPages>500){await next.destroy();throw Error('Tối đa 500 trang cho bản demo');}
- const found=[];for(let i=1;i<=next.numPages;i++){const p=await next.getPage(i),t=await p.getTextContent(),v=p.getViewport({scale:1});found.push(classify(t.items.filter(x=>typeof x.str==='string'),v));if(i%10===0)status('Đang phân tích '+i+'/'+next.numPages+' trang');}
- if(pdf)await pdf.destroy();pdf=next;bytes=new Uint8Array(data);pages=found;index=0;if($('batch-number')){$('batch-number').textContent=String(pages.length);}const c={};pages.forEach(k=>c[k]=(c[k]||0)+1);$('summary').textContent=Object.entries(c).map(([k,n])=>LABELS[k]+': '+n).join(' | ');await render();status('Đã đọc '+pages.length+' trang. Bản gốc không thay đổi.');}
+ const found=[],rects=[];for(let i=1;i<=next.numPages;i++){const p=await next.getPage(i),t=await p.getTextContent(),v=p.getViewport({scale:1}),items=t.items.filter(x=>typeof x.str==='string'),kind=classify(items,v);found.push(kind);rects.push(knownPromo(items,v,kind));if(i%10===0)status('Đang phân tích '+i+'/'+next.numPages+' trang');}
+ if(pdf)await pdf.destroy();pdf=next;bytes=new Uint8Array(data);pages=found;promoRects=rects;index=0;if($('batch-number')){$('batch-number').textContent=String(pages.length);}const c={};pages.forEach(k=>c[k]=(c[k]||0)+1);$('summary').textContent=Object.entries(c).map(([k,n])=>LABELS[k]+': '+n).join(' | ');await render();updatePromo();status('Đã đọc '+pages.length+' trang. Bản gốc không thay đổi.');}
 async function run(fn){if(busy)return;setBusy(true);try{await fn()}catch(e){status('Lỗi: '+e.message)}finally{setBusy(false);if(queued){const q=queued;queued=null;setTimeout(()=>capture(q),0)}}}
 async function fromUrl(value){return run(async()=>{const u=validateUrl(value);sourceUrl=u;stale=true;$('fallback').disabled=!globalThis.chrome?.runtime?.sendMessage;status('Đang tải PDF từ Sapo…');const res=await fetch(u,{credentials:'omit',redirect:'error',cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);if(Number(res.headers.get('content-length'))>60*1024*1024)throw Error('PDF quá lớn');await load(new Uint8Array(await res.arrayBuffer()));stale=panelMode&&!manual&&selectedSource!==u;if(stale)status('Chọn lại tab PDF Sapo đang cần in.');});}
 $('load-url').onclick=()=>{manual=true;fromUrl($('url').value);};
@@ -54,8 +55,29 @@ $('fallback').onclick=async()=>{try{if(!sourceUrl)return;const r=await chrome.ru
 $('auto').onchange=async()=>{try{const enabled=$('auto').checked;await configureAuto(enabled);autoEnabled=enabled;if(!enabled&&autoApply){await storage.local.set({autoApplyInternal:false});autoApply=false;updateAutoPill();}status(autoEnabled?'Đã bật tự nhận link PDF Sapo.':'Đã tắt tự nhận và tự áp dụng.');if(autoEnabled){manual=false;await followTab();}}catch(e){$('auto').checked=autoEnabled;status('Không đổi được chế độ: '+e.message);}};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&bytes&&!busy&&!stale){e.preventDefault();openPdf(bytes);}});
 
-async function makeInternal(){readFields();const doc=await PDFLib.PDFDocument.load(bytes);doc.setTitle('LazPee - PHIẾU NỘI BỘ');const entries=doc.getPages();let applied=0;for(let i=0;i<entries.length;i++){const p=entries[i],r=actualPreset(i);if(!r?.enabled||p.getRotation().angle!==0)continue;const box=p.getCropBox(),m=p.getMediaBox();if(box.x!==m.x||box.y!==m.y||box.width!==m.width||box.height!==m.height||m.x!==0||m.y!==0)continue;const c=document.createElement('canvas');c.width=Math.ceil(box.width*r.w*4);c.height=Math.ceil(box.height*r.h*4);paintFooter(c.getContext('2d'),{...r,x:0,y:0,w:1,h:1},c.width,c.height);const png=await doc.embedPng(c.toDataURL('image/png'));p.drawImage(png,{x:r.x*box.width,y:(1-r.y-r.h)*box.height,width:r.w*box.width,height:r.h*box.height});applied++;}
- if(!applied)throw Error('Không có trang nào bật mẫu phù hợp.');const output=await doc.save();status('Đã tạo '+applied+'/'+pages.length+' trang có footer nội bộ; các trang khác giữ nguyên.');return output;}
+async function makeInternal(){
+ readFields();const doc=await PDFLib.PDFDocument.load(bytes);doc.setTitle('LazPee - PHIẾU NỘI BỘ');const entries=doc.getPages();
+ let applied=0,qrApplied=0;
+ if(promoEnabled)validateTikTokShopUrl(promoLink);
+ for(let i=0;i<entries.length;i++){
+   const p=entries[i],r=actualPreset(i),promo=promoEnabled&&promoLink?promoRects[i]:null;
+   if((!r?.enabled&&!promo)||p.getRotation().angle!==0)continue;
+   const box=p.getCropBox(),m=p.getMediaBox();if(box.x!==m.x||box.y!==m.y||box.width!==m.width||box.height!==m.height||m.x!==0||m.y!==0)continue;
+   if(r?.enabled){
+     const c=document.createElement('canvas');c.width=Math.ceil(box.width*r.w*4);c.height=Math.ceil(box.height*r.h*4);
+     paintFooter(c.getContext('2d'),{...r,x:0,y:0,w:1,h:1},c.width,c.height);
+     const png=await doc.embedPng(c.toDataURL('image/png'));p.drawImage(png,{x:r.x*box.width,y:(1-r.y-r.h)*box.height,width:r.w*box.width,height:r.h*box.height});
+   }
+   if(promo){
+     const c=document.createElement('canvas');c.width=Math.ceil(box.width*promo.w*8);c.height=Math.ceil(box.height*promo.h*8);
+     paintPromo(c.getContext('2d'),{x:0,y:0,w:1,h:1},c.width,c.height,promoLink);
+     const png=await doc.embedPng(c.toDataURL('image/png'));p.drawImage(png,{x:promo.x*box.width,y:(1-promo.y-promo.h)*box.height,width:promo.w*box.width,height:promo.h*box.height});qrApplied++;
+   }
+   applied++;
+ }
+ if(!applied)throw Error('Không có trang nào bật mẫu phù hợp.');const output=await doc.save();
+ status('Đã tạo '+applied+'/'+pages.length+' trang nội bộ'+(promoEnabled?' • QR TikTok '+qrApplied+' trang':'')+'.');return output;
+}
 function confirmInternal(){return confirm('Bản chỉ dùng nội bộ. KHÔNG dán kiện hoặc bàn giao vận chuyển. Tiếp tục?');}
 $('export').onclick=()=>run(async()=>{if(!confirmInternal())return;const out=await makeInternal();const obj=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));const a=document.createElement('a');a.href=obj;a.download='LazPee-BAN-NOI-BO.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(obj),60000);});
 $('print-internal').onclick=()=>{if(busy||!bytes||stale||!confirmInternal())return;run(async()=>{const out=await makeInternal();await printPdfHere(pdfjs,out,status);});};
@@ -78,8 +100,8 @@ async function verifiedPreviewTab(t,rec){
  return t;
 }
 async function currentTab(){const t=(await chrome.tabs.query({active:true,windowId:panelWindow}))[0];return verifiedPreviewTab(t,await getRecord(t?.id));}
-async function applyToCurrent(automatic=false){
- if(busy||!panelMode||!bytes||stale||(automatic&&(!autoApply||!autoEnabled))||(!automatic&&!confirmInternal()))return;
+async function applyToCurrent(confirmed=false,automatic=confirmed){
+ if(busy||!panelMode||!bytes||stale||(automatic&&(!autoApply||!autoEnabled))||(!confirmed&&!confirmInternal()))return;
  return run(async()=>{
    const target=await currentTab(),record=await getRecord(target?.id),original=sourceUrl;
    if(!canApply(target,original,record,extensionBase()))throw Error('Chọn đúng tab PDF Sapo đang in.');
@@ -118,7 +140,8 @@ async function maybeAutoApply(u){
    const savedPresets=migratePresets(saved,presetVersion);
    if(Object.keys(savedPresets).some(k=>savedPresets[k].text!==presets[k]?.text||savedPresets[k].enabled!==presets[k]?.enabled||['x','y','w','h'].some(f=>Math.abs(savedPresets[k][f]-presets[k]?.[f])>0.0001))){status('Lưu mẫu trong Cài đặt trước khi tự áp dụng.');return;}
    const missing={},unknown=pages.filter(k=>k==='unknown').length;
-   for(const k of pages)if(k!=='unknown'&&!savedPresets[k]?.enabled)missing[k]=(missing[k]||0)+1;
+   for(const k of pages)if(k!=='unknown'&&!savedPresets[k]?.enabled&&!(k==='tiktok'&&promoEnabled&&promoLink))missing[k]=(missing[k]||0)+1;
+   if(promoEnabled&&pages.some((k,i)=>k==='tiktok'&&!promoRects[i])){status('Giữ PDF gốc: có trang TikTok chưa khớp vùng quảng cáo QR.');return;}
    if(!pages.length||unknown||Object.keys(missing).length){
      const reasons=[...(unknown?[unknown+' trang chưa nhận diện']:[]),...Object.entries(missing).map(([k,n])=>n+' trang '+(LABELS[k]||k)+' chưa bật mẫu')];
      status('Giữ PDF gốc: '+(reasons.join('; ')||'chưa có trang')+'. Kiểm tra và lưu mẫu trong Cài đặt.');return;
@@ -171,6 +194,30 @@ async function makeCard(){drawCard();const doc=await PDFLib.PDFDocument.create()
 $('qr-export').onclick=()=>run(async()=>{if(!qrBitmap)return;const out=await makeCard();const u=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));const a=document.createElement('a');a.href=u;a.download='The-Lien-He-Rieng-60x25mm.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);status('Đã xuất thẻ QR riêng. Quét thử QR trên bản in trước khi sử dụng.');});
 $('qr-print').onclick=()=>run(async()=>{if(!qrBitmap)return;await printPdfHere(pdfjs,await makeCard(),status);});
 drawCard();
+function updatePromo(){
+ const b=$('promo-toggle');if(!b)return;
+ b.textContent='QR TikTok nội bộ: '+(promoEnabled?'Bật':'Tắt');b.setAttribute('aria-pressed',String(promoEnabled));
+ const c=$('promo-demo'),ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+ if(promoLink)paintPromo(ctx,{x:0,y:0,w:1,h:1},c.width,c.height,promoLink,true);
+ else{ctx.fillStyle='#71828a';ctx.textAlign='center';ctx.font='24px Arial';ctx.fillText('Dán link TikTok chính chủ để xem trước',c.width/2,c.height/2);}
+ draw();
+}
+$('promo-save').onclick=async()=>{try{
+ const url=validateTikTokShopUrl($('promo-url').value);promoLink=url;$('promo-url').value=url;
+ if(storage?.local)await storage.local.set({promoLink});else localStorage.setItem('promoLink',promoLink);
+ updatePromo();status('Đã lưu link TikTok. Hãy kiểm tra đúng shop và bật QR TikTok nội bộ.');
+}catch(e){status('Lỗi: '+e.message);}};
+$('promo-toggle').onclick=async()=>{
+ if(busy)return;if(!promoLink){if(panelMode)showView('qr');status('Nhập link TikTok chính chủ và lưu trước.');return;}
+ const enable=!promoEnabled;
+ if(enable&&!confirm('QR TikTok chỉ hiển thị trong PHIẾU NỘI BỘ. Không dùng bản này giao vận chuyển. Bật mẫu QR?'))return;
+ try{
+   if(storage?.local)await storage.local.set({promoEnabled:enable});else localStorage.setItem('promoEnabled',String(enable));
+   promoEnabled=enable;updatePromo();const n=promoRects.filter(Boolean).length;
+   status(enable?'Đã bật QR TikTok nội bộ; '+n+' trang khớp vùng quảng cáo.':'Đã tắt QR TikTok nội bộ.');
+   if(panelMode&&pdf&&!stale&&n){const t=await currentTab();if((enable||ownsPreview(t,activePreview,extensionBase()))&&canApply(t,sourceUrl,activePreview,extensionBase())){if(!enable&&!pages.some(k=>presets[k]?.enabled)&&ownsPreview(t,activePreview,extensionBase()))$('restore-current').click();else await applyToCurrent(true,false);}}
+ }catch(e){status('Lỗi: '+e.message);}
+};
 let autoSaving=false;
 function updateAutoPill(){
  const pill=$('auto-pill');if(pill){pill.textContent='Tự áp dụng: '+(autoApply?'Bật':'Tắt');pill.setAttribute('aria-pressed',String(autoApply));pill.disabled=autoSaving;}
@@ -194,8 +241,8 @@ function showView(view){
 }
 for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>showView(btn.dataset.view);
 async function init(){
- const local=storage?.local?await storage.local.get(['presets','presetVersion','autoCapture','autoApplyInternal']):{presets:JSON.parse(localStorage.getItem('presets')||'null'),presetVersion:Number(localStorage.getItem('presetVersion')),autoApplyInternal:localStorage.getItem('autoApplyInternal')==='true'};
- presets=migratePresets(local.presets,local.presetVersion);syncFields();
+ const local=storage?.local?await storage.local.get(['presets','presetVersion','autoCapture','autoApplyInternal','promoLink','promoEnabled']):{presets:JSON.parse(localStorage.getItem('presets')||'null'),presetVersion:Number(localStorage.getItem('presetVersion')),autoApplyInternal:localStorage.getItem('autoApplyInternal')==='true',promoLink:localStorage.getItem('promoLink'),promoEnabled:localStorage.getItem('promoEnabled')==='true'};
+ presets=migratePresets(local.presets,local.presetVersion);syncFields();try{if(local.promoLink)promoLink=validateTikTokShopUrl(local.promoLink);}catch{}promoEnabled=!!promoLink&&local.promoEnabled===true;$('promo-url').value=promoLink;updatePromo();
  if(storage?.local&&local.presetVersion!==1)await storage.local.set({presets,presetVersion:1});
  $('auto-label').hidden=!globalThis.chrome?.tabs;
  autoEnabled=local.autoCapture!==false;autoApply=local.autoApplyInternal===true;updateAutoPill();$('auto').checked=autoEnabled;setBusy(false);

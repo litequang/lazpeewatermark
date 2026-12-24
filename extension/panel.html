@@ -1,6 +1,6 @@
-<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LazPee Watermark</title><link rel="stylesheet" href="style.css"><script src="vendor/pdf-lib.min.js" defer></script><script type="module" src="editor.mjs"></script>
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LazPee Watermark</title><link rel="stylesheet" href="style.css"><script src="vendor/pdf-lib.min.js" defer></script><script src="vendor/qrcode.js" defer></script><script type="module" src="editor.mjs"></script>
 <body class="sidepanel compact-panel">
-<header><strong class="brand"><img src="icons/icon-48.png" alt="" class="brand-icon">LAZPEE <span>WATERMARK</span></strong><small>v1.2.4</small></header>
+<header><strong class="brand"><img src="icons/icon-48.png" alt="" class="brand-icon">LAZPEE <span>WATERMARK</span></strong><small>v1.2.5</small></header>
 <nav class="panel-tabs" role="tablist" aria-label="Chức năng">
   <button id="tab-main" role="tab" aria-selected="true" data-view="main">In</button>
   <button id="tab-settings" role="tab" aria-selected="false" data-view="settings">Cài đặt</button>
@@ -11,7 +11,7 @@
   <section class="batch-card"><div class="batch-caption">LÔ PHIẾU ĐANG MỞ</div><div id="batch-count" class="batch-count"><span id="batch-number">0</span> <small>trang</small></div><div id="summary">Chưa nhận diện PDF</div><span id="batch-mode" class="mode-pill">PDF gốc</span> <button id="auto-pill" class="mode-pill auto-toggle" type="button" aria-pressed="false" title="Bật hoặc tắt tự áp dụng bản nội bộ cho lô đang mở và lô mới">Tự áp dụng: Tắt</button></section>
   <section class="quick-actions">
     <button id="apply-current" disabled>Áp dụng trong tab PDF</button>
-    <button id="restore-current" class="secondary" disabled>Khôi phục PDF gốc</button>
+    <button id="restore-current" class="secondary" disabled>Khôi phục PDF gốc</button><button id="promo-toggle" class="secondary promo-toggle" aria-pressed="false">QR TikTok nội bộ: Tắt</button>
     <p id="viewer-hint">Sau khi áp dụng, bấm biểu tượng máy in trong trình xem PDF của Chrome.</p>
     <div class="more-actions"><button id="export" class="secondary" disabled>Tải PDF nội bộ</button><button id="open-internal" class="secondary" disabled>Mở PDF nội bộ</button></div>
     <button id="original-btn" hidden disabled>In PDF gốc</button><button id="print-internal" hidden disabled>In trực tiếp</button>
@@ -24,7 +24,7 @@
   <section><h2>Xem trước mẫu</h2><p>Kéo vùng xanh để chỉnh footer.</p><div class="bar"><button id="prev" class="secondary" disabled>←</button><span id="page">0 / 0</span><button id="next" class="secondary" disabled>→</button><span id="kind"></span><label><input type="checkbox" id="preview" checked> Bản chỉnh</label></div><div id="paper"><canvas id="original"></canvas><canvas id="overlay" aria-label="Kéo vùng thay footer"></canvas><div id="empty">Chọn PDF để xem trước</div></div></section>
 </div>
 <div class="panel-content" id="view-qr" role="tabpanel" aria-labelledby="tab-qr" hidden>
-  <section><h2>Thẻ liên hệ riêng</h2><label>QR Zalo PNG/JPG<input id="qr-file" type="file" accept="image/png,image/jpeg"></label><label>Nội dung thẻ<textarea id="qr-text" rows="3" maxlength="120">LIÊN HỆ ĐẶT HÀNG THIẾT KẾ RIÊNG
+  <section><h2>QR TikTok cho phiếu nội bộ</h2><label>Link TikTok Shop hoặc hồ sơ chính chủ<input id="promo-url" type="url" placeholder="https://www.tiktok.com/@shop"></label><button id="promo-save">Lưu link TikTok</button><canvas id="promo-demo" width="700" height="266"></canvas><p>Chỉ thay khối quảng cáo đã nhận diện đúng trên bản nội bộ. Không dùng để giao hàng. QR vận chuyển giữ nguyên.</p></section><section><h2>Thẻ liên hệ riêng</h2><label>QR Zalo PNG/JPG<input id="qr-file" type="file" accept="image/png,image/jpeg"></label><label>Nội dung thẻ<textarea id="qr-text" rows="3" maxlength="120">LIÊN HỆ ĐẶT HÀNG THIẾT KẾ RIÊNG
 In túi giấy theo yêu cầu
 Quét QR để trao đổi</textarea></label><canvas id="qr-card" width="720" height="300"></canvas><button id="qr-print" disabled>In thẻ QR riêng</button><button id="qr-export" class="secondary" disabled>Tải thẻ QR (60×25 mm)</button><p>Chỉ dùng thẻ giới thiệu tại nơi được phép, không chèn lên vận đơn.</p></section>
 </div></body></html>

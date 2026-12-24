@@ -47,3 +47,16 @@ assert.equal(canApply({id:4,active:true,url:blob,pendingUrl:'https://example.com
 assert.equal(ownsPreview({id:5,active:true,url:blob},rec,ex),false);
 assert.equal(canApply({id:4,active:false,url:source},source,null,ex),false);
 console.log('PASS same-tab preview guards');
+const {knownPromo,validateTikTokShopUrl}=await import('../extension/promo.mjs');
+assert.equal(validateTikTokShopUrl('https://www.tiktok.com/@sample_shop'),'https://www.tiktok.com/@sample_shop');
+assert.throws(()=>validateTikTokShopUrl('https://zalo.me/0900000000'));
+assert.throws(()=>validateTikTokShopUrl('https://www.tiktok.com.evil.test/@sample_shop'));
+assert.throws(()=>validateTikTokShopUrl('https://www.tiktok.com/@sample_shop?url=https://zalo.me'));
+const promoViewport={width:298,height:420,convertToViewportPoint:(x,y)=>[x,y]};
+const promoItems=[['Nhan uu dai den 40Tr',247.37],['VND khi mo shop moi',256.22],['tren TikTok.',265.07],['Quet QR ngay!',273.92]].map(([str,y])=>({str,transform:[1,0,0,1,64.67,y]}));
+assert.ok(knownPromo(promoItems,promoViewport,'tiktok'));
+assert.equal(knownPromo(promoItems,promoViewport,'shopee-service'),null);
+assert.equal(knownPromo(promoItems.slice(1),promoViewport,'tiktok'),null);
+assert.equal(knownPromo(promoItems,{...promoViewport,width:300},'tiktok'),null);
+if(process.env.SAMPLE_TIKTOK){const d=await getDocument({data:new Uint8Array(fs.readFileSync(process.env.SAMPLE_TIKTOK)),isEvalSupported:false,disableFontFace:true,verbosity:0}).promise;let good=0;for(let n=1;n<=d.numPages;n++){const p=await d.getPage(n),v=p.getViewport({scale:1}),it=(await p.getTextContent()).items; if(knownPromo(it,v,classify(it.filter(x=>typeof x.str==='string'),v)))good++;}console.log('Actual TikTok promo match',good,'/',d.numPages);assert.equal(good,d.numPages);await d.destroy();}
+console.log('PASS exact promo anchor and direct TikTok URL guards');

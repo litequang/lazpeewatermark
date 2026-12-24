@@ -15,7 +15,7 @@ try{
  const p=await ctx.newPage();p.on('pageerror',err=>console.error('PAGE ERROR',err.message));p.on('dialog',d=>d.accept());
  await p.goto(base+'/editor.html');
  const input=process.env.SAMPLE_TIKTOK || path.join(tmp,'fixture.pdf');
- if(!process.env.SAMPLE_TIKTOK){const d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica);const page=d.addPage([298,420]);page.drawText('TikTok',{x:10,y:390,font:f});page.drawText('Order ID: TEST',{x:160,y:15,size:6,font:f});page.drawText('Package ID: TEST',{x:160,y:8,size:6,font:f});await fs.writeFile(input,await d.save());}
+ if(!process.env.SAMPLE_TIKTOK){const d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica);const page=d.addPage([298,420]);page.drawText('TikTok',{x:10,y:390,font:f});page.drawText('Order ID: TEST',{x:160,y:15,size:6,font:f});page.drawText('Package ID: TEST',{x:160,y:8,size:6,font:f});for(const [str,y] of [['Nhan uu dai den 40Tr',247.37],['VND khi mo shop moi',256.22],['tren TikTok.',265.07],['Quet QR ngay!',273.92]])page.drawText(str,{x:64.67,y:420-y,size:7.68,font:f});await fs.writeFile(input,await d.save());}
  if(real){
  const worker=ctx.serviceWorkers()[0];
  await p.waitForFunction(async()=>(await chrome.sidePanel.getPanelBehavior()).openPanelOnActionClick===true,{timeout:30000});
@@ -39,6 +39,26 @@ try{
  await originalTab.waitForURL(fake,{timeout:30000});await originalTab.getByText('ORIGINAL PDF TAB').waitFor();
  await panel.waitForFunction(()=>document.querySelector('#restore-current').disabled,undefined,{timeout:15000});assert.equal(await panel.locator('#restore-current').isEnabled(),false);
  console.log('PASS native-tab local PDF replacement and restore original');
+ // QR toggle in the main panel uses the separate saved TikTok destination,
+ // known promo layout only, and returns to original via restore.
+ await panel.evaluate(()=>document.querySelector('#tab-qr').click());
+ await panel.locator('#promo-url').fill('https://www.tiktok.com/@sample_shop');
+ await panel.evaluate(()=>document.querySelector('#promo-save').click());
+ await panel.locator('#status').filter({hasText:'Đã lưu link TikTok'}).waitFor();
+ await panel.evaluate(()=>document.querySelector('#tab-main').click());
+ // The simulated panel is a background tab; keep the current PDF target active.
+ await originalTab.bringToFront();
+ await panel.evaluate(()=>document.querySelector('#promo-toggle').click());
+ await originalTab.waitForURL(/chrome-extension:\/\/[^/]+\/viewer\.html#/,{timeout:30000});
+ await originalTab.locator('#view-status').filter({hasText:'Dùng nút máy in'}).waitFor({timeout:30000});
+ assert.equal(await panel.locator('#promo-toggle').getAttribute('aria-pressed'),'true');
+ await originalTab.locator('#restore').click();await originalTab.waitForURL(fake,{timeout:30000});
+ await panel.waitForFunction(()=>!document.querySelector('#apply-current').disabled,undefined,{timeout:15000});
+ await panel.evaluate(()=>document.querySelector('#promo-toggle').click());
+ await panel.waitForFunction(()=>document.querySelector('#promo-toggle').getAttribute('aria-pressed')==='false',undefined,{timeout:15000});
+ assert.equal(await panel.locator('#promo-toggle').getAttribute('aria-pressed'),'false');
+ assert.equal(originalTab.url(),fake);
+ console.log('PASS main TikTok QR toggle and original restore');
  // New lot automatically previews only after explicit opt-in. Restoring it
  // suppresses re-application for that exact link in this tab.
  await panel.evaluate(()=>document.querySelector('#auto-pill').click());
@@ -86,6 +106,12 @@ await p.locator('#file').setInputFiles(input);await p.locator('#status').filter(
  await p.locator('#print-internal').click();await p.waitForFunction(()=>window.__printProof!==null,{timeout:90000});const proof=await p.evaluate(()=>window.__printProof);assert.match(proof.css,/@page \{ size: 298pt 420pt/);assert.ok(proof.pages>=1);
  await p.locator('#status').filter({hasText:'Đã yêu cầu mở hộp thoại in'}).waitFor();console.log('PASS print-frame rendering and print callback (dialog stubbed)');
  const dlP=p.waitForEvent('download',{timeout:90000});await p.locator('#export').click();const dl=await dlP;const out=process.env.DEMO_OUTPUT||path.join(tmp,'output.pdf');await dl.saveAs(out);const orig=await PDFDocument.load(await fs.readFile(input)),edited=await PDFDocument.load(await fs.readFile(out));assert.equal(edited.getPageCount(),orig.getPageCount());assert.deepEqual(edited.getPages().map(x=>x.getSize()),orig.getPages().map(x=>x.getSize()));
+ await p.locator('#promo-url').fill('https://www.tiktok.com/@sample_shop');await p.locator('#promo-save').click();
+ await p.locator('#status').filter({hasText:'Đã lưu link TikTok'}).waitFor();
+ await p.locator('#promo-toggle').click();await p.locator('#status').filter({hasText:'Đã bật QR TikTok nội bộ'}).waitFor();
+ const promoDL=p.waitForEvent('download');await p.locator('#export').click();const promoFile=await promoDL;const promoOut=process.env.PROMO_OUTPUT||path.join(tmp,'promo-output.pdf');await promoFile.saveAs(promoOut);
+ const promoDoc=await PDFDocument.load(await fs.readFile(promoOut));assert.equal(promoDoc.getTitle(),'LazPee - PHIẾU NỘI BỘ');assert.equal(promoDoc.getPageCount(),orig.getPageCount());assert.ok((await fs.stat(promoOut)).size>(await fs.stat(out)).size);
+ await p.locator('#promo-toggle').click();console.log('PASS internal TikTok QR preview and export, not original PDF');
  if(process.env.SAMPLE_SHOPEE){await p.locator('#file').setInputFiles(process.env.SAMPLE_SHOPEE);await p.locator('#status').filter({hasText:'Đã đọc 79'}).waitFor({timeout:90000});assert.match(await p.locator('#summary').innerText(),/dịch vụ: 64/);assert.match(await p.locator('#summary').innerText(),/khác: 15/);assert.match(await p.locator('#kind').innerText(),/Shopee/);}
  const fakeQR=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,128);x.fillStyle='#000';x.fillRect(16,16,32,32);x.fillRect(80,80,32,32);return c.toDataURL('image/png').split(',')[1];});
  await p.locator('#qr-file').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(fakeQR,'base64')});

@@ -43,3 +43,5 @@
 .batch-card .auto-toggle[aria-pressed="true"]::before{background:#15936d}
 .batch-card .auto-toggle:hover{border-color:#fff;filter:brightness(1.12)}
 .batch-card .auto-toggle:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+.promo-toggle[aria-pressed=true]{background:#d5f3e4;color:#075b47}#promo-demo{display:block;width:100%;height:auto;margin:9px 0;border:1px solid #cbdbdd;background:#fff}
