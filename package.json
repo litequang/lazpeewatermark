@@ -1,0 +1,23 @@
+{
+  "name": "lazpee-watermark",
+  "version": "0.1.0",
+  "description": "",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node tests/classify.mjs",
+    "build": "node build.mjs",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@sparticuz/chromium": "143.0.4",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "4.10.38",
+    "playwright-core": "1.58.2"
+  },
+  "private": true
+}

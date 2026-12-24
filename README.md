@@ -1,6 +1,17 @@
 # LazPee Watermark
 
-Đề xuất kỹ thuật — 24/12/2026. Chưa có extension hoặc tích hợp Seller Center đã kiểm thử.
+Demo 0.1.0 — 24/12/2026. Có editor Chrome MV3; chưa kiểm thử tự bắt link trên PC thật hoặc tích hợp trực tiếp luồng Sapo.
+
+## Cài và dùng Demo 0.1.0
+
+1. Giải nén ZIP build, mở chrome://extensions, bật Developer mode, Load unpacked, chọn thư mục chứa manifest.json.
+2. Mở PDF Sapo và bấm biểu tượng extension (thử nghiệm lấy URL tab hiện tại), hoặc dán URL hợp lệ/chọn PDF từ máy.
+3. Chọn trang bằng nút mũi tên, xem mẫu phân loại, kéo vùng footer và nhập nội dung nhiều dòng. Tùy chỉnh % X/Y/rộng/cao; lưu preset cục bộ riêng mỗi layout. Shopee mẫu khác tắt mặc định.
+4. Bật/tắt xem trước, xuất bản PDF nội bộ với nhãn cảnh báo; nút In/mở PDF gốc mở đúng bytes ban đầu. Không dùng PDF nội bộ đã che footer để giao hàng.
+
+Build: `npm ci` → `npm test` → `npm run build`. ZIP tại `dist/LazPeeWatermark-0.1.0-Demo.zip`. Bản phân phối chứa thư viện đóng gói và license, không có PDF mẫu hoặc thông tin người mua, máy chủ, token.
+
+Kiểm thử: PDF.js thực đọc được 7/7 trang TikTok, 79/79 Shopee (64 dịch vụ, 15 khác). Chromium local editor: đọc file, lưu preset, bật/tắt preview, xuất PDF và giữ số trang/kích thước. So sánh pixel 7 trang TikTok: thay đổi chỉ ở vùng footer đã cấu hình. Chưa chạy kiểm thử extension trực tiếp trên Chrome Windows, chưa xác nhận bắt link tự động và chưa nghiệm thu máy in. GitHub CI dùng fixture giả lập, không truy cập PDF thật.
 
 ## Cập nhật khảo sát: in hàng loạt từ Sapo
 
@@ -13,13 +24,13 @@ Hướng ưu tiên: adapter Sapo cho nút in hiện có. Nhận URL PDF được
 Khảo sát đọc text với PyMuPDF trên 86 trang thật, không đưa dữ liệu khách lên Git. Quy tắc thăm dò riêng hai lô:
 - TikTok: từ khóa TikTok trong nội dung + cả Order ID và Package ID ở 15% cuối trang (7/7).
 - Shopee: Mã vận đơn ở vùng đầu 17% trang + Mã đơn hàng trong nội dung, không có cặp ID TikTok ở chân trang (79/79). Chỉ 15/79 trang có từ Shopee đọc được dưới dạng text.
-- Hình logo phía trên bên trái có một mẫu lặp lại ở TikTok, hai mẫu khác nhau ở Shopee; bố cục ảnh Shopee có bốn biến thể. Dùng mẫu hình/logo và vị trí anchor để xác nhận trước khi áp dụng preset. PDF.js là lựa chọn triển khai JS, chưa kiểm thử riêng extraction trên 86 trang. Chỉ OCR cục bộ vùng logo khi cần; không OCR toàn bộ nếu có lớp text. Không suy từ trang đầu cho cả lô, từ sản phẩm/khách chứa tên sàn, kích thước hay ID file. Không nhận ra hoặc xung đột: giữ nguyên, yêu cầu xác nhận. Kết quả 86/86 trên hai file không phải bảo đảm mọi layout tương lai.
+- Hình logo phía trên bên trái có một mẫu lặp lại ở TikTok, hai mẫu khác nhau ở Shopee; bố cục ảnh Shopee có bốn biến thể. Dùng mẫu hình/logo và vị trí anchor để xác nhận trước khi áp dụng preset. PDF.js trong demo đã kiểm thử extraction trên 86 trang; chuẩn hóa dấu/khoảng trắng. Demo hiện phân loại theo anchor text, chưa xác nhận logo bằng ảnh. Chỉ OCR cục bộ vùng logo khi cần; không OCR toàn bộ nếu có lớp text. Không suy từ trang đầu cho cả lô, từ sản phẩm/khách chứa tên sàn, kích thước hay ID file. Không nhận ra hoặc xung đột: giữ nguyên, yêu cầu xác nhận. Kết quả 86/86 trên hai file không phải bảo đảm mọi layout tương lai.
 
 ### Footer tùy chỉnh
 
 Ảnh mẫu TikTok có dải chân trang riêng chứa logo và hai ID (Order ID, Package ID). Không xóa/che dải này. Có khoảng trống biến thiên giữa phần danh sách hàng và chân trang ở mẫu một sản phẩm, nhưng cần kiểm tra từng trang có nhiều sản phẩm và vùng cấm trước khi cân nhắc chèn thông tin liên quan đơn hàng được phép. Vùng trống không đồng nghĩa được quảng cáo; giữ nguyên phiếu gửi hãng, dùng bản nội bộ cho logo/website/liên hệ ngoài sàn.
 
-Ảnh Shopee đánh dấu phần hotline đơn vị vận chuyển và mô tả dịch vụ ở sát cạnh dưới. Khảo sát 79 trang cho thấy 64 trang có hotline/dịch vụ ở 10% cuối, 15 trang không có, và vùng cuối còn có ghi chú giao hàng/đồng kiểm/chuyển hoàn ở nhiều trang. Do đó không thể cắt hoặc tô trắng cùng một dải theo phần trăm cho tất cả trang. Nếu cần bản nội bộ thay footer, tạo lớp phủ chỉ vùng đúng template đã duyệt (không xóa ảnh/text khác), ghi rõ bản nội bộ, giữ bản gốc nguyên vẹn. Không che mã vận đơn, thông tin gói, COD, địa chỉ, đồng kiểm hay thông tin giao/hoàn hàng trên nhãn chính thức. Chưa chốt nội dung mới và chưa triển khai.
+Ảnh Shopee đánh dấu phần hotline đơn vị vận chuyển và mô tả dịch vụ ở sát cạnh dưới. Khảo sát 79 trang cho thấy 64 trang có hotline/dịch vụ ở 10% cuối, 15 trang không có, và vùng cuối còn có ghi chú giao hàng/đồng kiểm/chuyển hoàn ở nhiều trang. Do đó không thể cắt hoặc tô trắng cùng một dải theo phần trăm cho tất cả trang. Nếu cần bản nội bộ thay footer, tạo lớp phủ chỉ vùng đúng template đã duyệt (không xóa ảnh/text khác), ghi rõ bản nội bộ, giữ bản gốc nguyên vẹn. Không che mã vận đơn, thông tin gói, COD, địa chỉ, đồng kiểm hay thông tin giao/hoàn hàng trên nhãn chính thức. Demo hỗ trợ nhập chữ nhiều dòng, tự căn chữ, và chỉnh vùng footer trên bản nội bộ; cài đặt shop được lưu trên máy, không đưa nội dung shop thật lên repo.
 
 ## Mục tiêu
 
