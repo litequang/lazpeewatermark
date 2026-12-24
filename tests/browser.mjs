@@ -41,10 +41,16 @@ try{
  console.log('PASS native-tab local PDF replacement and restore original');
  // New lot automatically previews only after explicit opt-in. Restoring it
  // suppresses re-application for that exact link in this tab.
- await panel.evaluate(()=>document.querySelector('#tab-settings').click());
- await panel.evaluate(()=>document.querySelector('#auto-apply').click());
+ await panel.evaluate(()=>document.querySelector('#auto-pill').click());
  await panel.locator('#status').filter({hasText:'Đã bật tự áp dụng'}).waitFor({timeout:15000});
- await panel.evaluate(()=>document.querySelector('#tab-main').click());
+ assert.equal(await panel.locator('#auto-pill').getAttribute('aria-pressed'),'true');
+ assert.equal(await panel.locator('#auto-apply').isChecked(),true);
+ await panel.evaluate(()=>document.querySelector('#auto-pill').click());
+ await panel.locator('#status').filter({hasText:'Đã tắt tự áp dụng'}).waitFor({timeout:15000});
+ assert.equal(await panel.locator('#auto-pill').getAttribute('aria-pressed'),'false');assert.equal(await panel.locator('#auto-apply').isChecked(),false);
+ await panel.evaluate(()=>document.querySelector('#auto-pill').click());
+ await panel.locator('#status').filter({hasText:'Đã bật tự áp dụng'}).waitFor({timeout:15000});
+ console.log('PASS one-click main auto toggle synchronizes settings');
  const fake2=fake.replace('fixture=1','fixture=2');
  await ctx.route(fake2,async route=>{if(route.request().resourceType()==='document'){await route.fulfill({contentType:'text/html',body:'ORIGINAL PDF TAB 2'});}else await route.fulfill({contentType:'application/pdf',body:doc});});
  await originalTab.goto(fake2).catch(()=>{});

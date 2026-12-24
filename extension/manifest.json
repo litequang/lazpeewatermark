@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LazPee Watermark",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Bảng bên phải tự nhận PDF Sapo, in bản nội bộ và giữ vận đơn gốc.",
   "permissions": [
     "storage",

@@ -1,6 +1,6 @@
 <!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LazPee Watermark</title><link rel="stylesheet" href="style.css"><script src="vendor/pdf-lib.min.js" defer></script><script type="module" src="editor.mjs"></script>
 <body class="sidepanel compact-panel">
-<header><strong class="brand"><img src="icons/icon-48.png" alt="" class="brand-icon">LAZPEE <span>WATERMARK</span></strong><small>v1.2.2</small></header>
+<header><strong class="brand"><img src="icons/icon-48.png" alt="" class="brand-icon">LAZPEE <span>WATERMARK</span></strong><small>v1.2.3</small></header>
 <nav class="panel-tabs" role="tablist" aria-label="Chức năng">
   <button id="tab-main" role="tab" aria-selected="true" data-view="main">In</button>
   <button id="tab-settings" role="tab" aria-selected="false" data-view="settings">Cài đặt</button>
@@ -8,7 +8,7 @@
 </nav>
 <div id="status" class="panel-status" role="status">Mở link PDF Sapo để bắt đầu.</div>
 <div class="panel-content" id="view-main" role="tabpanel" aria-labelledby="tab-main">
-  <section class="batch-card"><div class="batch-caption">LÔ PHIẾU ĐANG MỞ</div><div id="batch-count" class="batch-count"><span id="batch-number">0</span> <small>trang</small></div><div id="summary">Chưa nhận diện PDF</div><span id="batch-mode" class="mode-pill">PDF gốc</span> <span id="auto-pill" class="mode-pill">Tự áp dụng: Tắt</span></section>
+  <section class="batch-card"><div class="batch-caption">LÔ PHIẾU ĐANG MỞ</div><div id="batch-count" class="batch-count"><span id="batch-number">0</span> <small>trang</small></div><div id="summary">Chưa nhận diện PDF</div><span id="batch-mode" class="mode-pill">PDF gốc</span> <button id="auto-pill" class="mode-pill auto-toggle" type="button" aria-pressed="false" title="Bật hoặc tắt tự áp dụng bản nội bộ cho các lô mới">Tự áp dụng: Tắt</button></section>
   <section class="quick-actions">
     <button id="apply-current" disabled>Áp dụng trong tab PDF</button>
     <button id="restore-current" class="secondary" disabled>Khôi phục PDF gốc</button>

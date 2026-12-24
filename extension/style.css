@@ -36,3 +36,10 @@
 .small-note{font-size:11px;color:#657582;line-height:1.5;padding:2px 8px}
 
 .compact-panel #status.panel-status{color:#23556a;margin:10px 10px 0;max-width:none;font-size:12px}
+
+.batch-card .auto-toggle{cursor:pointer;margin-left:3px;white-space:nowrap;color:#fff;background:#ffffff12;border:1px solid #ffffff66;box-shadow:none;transition:background .15s,border-color .15s}
+.batch-card .auto-toggle::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#a3babd;vertical-align:1px}
+.batch-card .auto-toggle[aria-pressed="true"]{background:#c6f5df;border-color:#c6f5df;color:#075a49}
+.batch-card .auto-toggle[aria-pressed="true"]::before{background:#15936d}
+.batch-card .auto-toggle:hover{border-color:#fff;filter:brightness(1.12)}
+.batch-card .auto-toggle:focus-visible{outline:2px solid #fff;outline-offset:2px}

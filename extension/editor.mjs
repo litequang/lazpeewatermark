@@ -79,11 +79,12 @@ async function verifiedPreviewTab(t,rec){
 }
 async function currentTab(){const t=(await chrome.tabs.query({active:true,windowId:panelWindow}))[0];return verifiedPreviewTab(t,await getRecord(t?.id));}
 async function applyToCurrent(automatic=false){
- if(busy||!panelMode||!bytes||stale||(!automatic&&!confirmInternal()))return;
+ if(busy||!panelMode||!bytes||stale||(automatic&&!autoApply)||(!automatic&&!confirmInternal()))return;
  return run(async()=>{
    const target=await currentTab(),record=await getRecord(target?.id),original=sourceUrl;
    if(!canApply(target,original,record,extensionBase()))throw Error('Chọn đúng tab PDF Sapo đang in.');
    status('Đang tạo PDF nội bộ cho tab hiện tại…');const out=await makeInternal();
+   if(automatic&&!autoApply){status('Đã tắt tự áp dụng, giữ nguyên PDF gốc.');return;}
    const now=await currentTab(),previous=await getRecord(now?.id);
    if(now?.id!==target.id||!canApply(now,original,previous,extensionBase()))throw Error('Tab đã thay đổi, chưa áp dụng. Chọn lại đúng tab.');
    const blobUrl=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));
@@ -91,7 +92,8 @@ async function applyToCurrent(automatic=false){
    try{
      await storage.session.set({[key]:rec});
      // Recheck the target after creating the local PDF and saving the recoverable source.
-     const last=await currentTab();if(last?.id!==now.id||!canApply(last,original,previous,extensionBase()))throw Error('Tab không còn là PDF nguồn.');
+     const last=await currentTab();if(automatic&&!autoApply)throw Error('Đã tắt tự áp dụng, giữ nguyên PDF gốc.');
+     if(last?.id!==now.id||!canApply(last,original,previous,extensionBase()))throw Error('Tab không còn là PDF nguồn.');
      await chrome.tabs.update(now.id,{url:viewerUrl});
      activePreview=rec;activePdfTab={...now,url:viewerUrl,pendingUrl:viewerUrl};selectedSource=original;stale=false;
      if(previous?.blobUrl&&previous.blobUrl!==blobUrl)setTimeout(()=>URL.revokeObjectURL(previous.blobUrl),60000);
@@ -156,20 +158,29 @@ async function makeCard(){drawCard();const doc=await PDFLib.PDFDocument.create()
 $('qr-export').onclick=()=>run(async()=>{if(!qrBitmap)return;const out=await makeCard();const u=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));const a=document.createElement('a');a.href=u;a.download='The-Lien-He-Rieng-60x25mm.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);status('Đã xuất thẻ QR riêng. Quét thử QR trên bản in trước khi sử dụng.');});
 $('qr-print').onclick=()=>run(async()=>{if(!qrBitmap)return;await printPdfHere(pdfjs,await makeCard(),status);});
 drawCard();
-function updateAutoPill(){const pill=$('auto-pill');if(pill)pill.textContent='Tự áp dụng: '+(autoApply?'Bật':'Tắt');$('auto-apply').checked=autoApply;}
-$('auto-apply').onchange=async()=>{
- const enable=$('auto-apply').checked;
- if(enable&&!confirm('Tự hiển thị PHIẾU NỘI BỘ cho lô PDF mới đã nhận diện đầy đủ. Không dùng bản này giao vận chuyển, không tự gửi lệnh in. Bật chế độ này?')){$('auto-apply').checked=false;return;}
- try{await storage.local.set({autoApplyInternal:enable});autoApply=enable;updateAutoPill();status(enable?'Đã bật tự áp dụng cho lô PDF mới đủ điều kiện.':'Đã tắt tự áp dụng.');}
- catch(e){updateAutoPill();status('Không lưu được chế độ: '+e.message);}
-};
+let autoSaving=false;
+function updateAutoPill(){
+ const pill=$('auto-pill');if(pill){pill.textContent='Tự áp dụng: '+(autoApply?'Bật':'Tắt');pill.setAttribute('aria-pressed',String(autoApply));pill.disabled=autoSaving;}
+ const checkbox=$('auto-apply');checkbox.checked=autoApply;checkbox.disabled=autoSaving;
+}
+async function setAutoApply(enable){
+ if(autoSaving){updateAutoPill();return;}
+ if(enable===autoApply){updateAutoPill();return;}
+ if(enable&&!confirm('Tự hiển thị PHIẾU NỘI BỘ cho lô PDF mới đã nhận diện đầy đủ. Không dùng bản này giao vận chuyển, không tự gửi lệnh in. Bật chế độ này?')){updateAutoPill();return;}
+ autoSaving=true;updateAutoPill();
+ try{if(storage?.local)await storage.local.set({autoApplyInternal:enable});else localStorage.setItem('autoApplyInternal',String(enable));autoApply=enable;status(enable?'Đã bật tự áp dụng cho lô PDF mới đủ điều kiện.':'Đã tắt tự áp dụng.');}
+ catch(e){status('Không lưu được chế độ: '+e.message);}
+ finally{autoSaving=false;updateAutoPill();}
+}
+$('auto-apply').onchange=()=>setAutoApply($('auto-apply').checked);
+if($('auto-pill'))$('auto-pill').onclick=()=>setAutoApply(!autoApply);
 function showView(view){
  for(const btn of document.querySelectorAll('[data-view]')){const active=btn.dataset.view===view;btn.setAttribute('aria-selected',String(active));const section=$('view-'+btn.dataset.view);if(section)section.hidden=!active;}
  if(view==='settings')draw();
 }
 for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>showView(btn.dataset.view);
 async function init(){
- const local=storage?.local?await storage.local.get(['presets','presetVersion','autoCapture','autoApplyInternal']):{presets:JSON.parse(localStorage.getItem('presets')||'null'),presetVersion:Number(localStorage.getItem('presetVersion'))};
+ const local=storage?.local?await storage.local.get(['presets','presetVersion','autoCapture','autoApplyInternal']):{presets:JSON.parse(localStorage.getItem('presets')||'null'),presetVersion:Number(localStorage.getItem('presetVersion')),autoApplyInternal:localStorage.getItem('autoApplyInternal')==='true'};
  presets=migratePresets(local.presets,local.presetVersion);syncFields();
  if(storage?.local&&local.presetVersion!==1)await storage.local.set({presets,presetVersion:1});
  $('auto-label').hidden=!globalThis.chrome?.tabs;
