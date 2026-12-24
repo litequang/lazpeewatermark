@@ -19,14 +19,17 @@ assert.doesNotMatch('https://s3-ap-southeast-1.amazonaws.com.evil.test/sapo-sale
 const rule=redirectRule('chrome-extension://fake/editor.html');assert.deepEqual(rule.condition.resourceTypes,['main_frame']);assert.deepEqual(rule.condition.requestMethods,['get']);
 assert.equal(rule.action.redirect.regexSubstitution,'chrome-extension://fake/editor.html#source='+String.raw`\1`);
 const old=migratePresets({tiktok:{x:.2,y:.9,w:.5,h:.04,text:'saved',enabled:true}},undefined);
-assert.equal(old.tiktok.y,.926);assert.equal(old.tiktok.h,.06);assert.equal(old.tiktok.text,'saved');assert.equal(migratePresets({tiktok:{...old.tiktok,y:.8}},1).tiktok.y,.8);
+assert.equal(old.tiktok.y,.926);assert.equal(old.tiktok.h,.06);assert.equal(old.tiktok.text,DEFAULTS.tiktok.text);assert.equal(migratePresets({tiktok:{...old.tiktok,y:.8}},1).tiktok.y,.8);
 assert.equal(DEFAULTS['shopee-other'].enabled,true);
 assert.equal(migratePresets({'shopee-other':{...DEFAULTS['shopee-other'],enabled:false}},1)['shopee-other'].enabled,true);
 assert.equal(migratePresets({'shopee-other':{...DEFAULTS['shopee-other'],enabled:false}},2)['shopee-other'].enabled,false);
-for(const r of Object.values(DEFAULTS)){assert.equal(r.theme,'dark');assert.equal(r.text,'Túi Bánh Mì Hà Nội • Hỗ trợ: 0904689162\nIN THEO YÊU CẦU TỪ 5000 TÚI');}
+for(const r of Object.values(DEFAULTS)){assert.equal(r.theme,'dark');assert.equal(r.text,'Túi Bánh Mì Hà Nội - Hotline: 0904689162\nĐẶT MẪU THƯƠNG HIỆU RIÊNG TỪ 5000 TÚI');}
 assert.equal(migratePresets({tiktok:{...old.tiktok,text:'THÔNG TIN SHOP'}},1).tiktok.text,DEFAULTS.tiktok.text);
 assert.equal(migratePresets({tiktok:{...old.tiktok,theme:'light'}},1).tiktok.theme,'light');
 assert.equal(migratePresets({tiktok:{...old.tiktok,theme:'invalid'}},1).tiktok.theme,'dark');
+const synced=migratePresets({tiktok:{...DEFAULTS.tiktok,text:'Shared',theme:'light'},'shopee-other':{...DEFAULTS['shopee-other'],text:'Different',enabled:false,x:.1}},3);
+assert.equal(synced['shopee-other'].text,'Shared');assert.equal(synced['shopee-other'].theme,'light');assert.equal(synced['shopee-other'].enabled,false);assert.equal(synced['shopee-other'].x,.1);
+
 for (const [name,expected] of [['tiktok',7],['shopee',79]]){
  const file=process.env['SAMPLE_'+name.toUpperCase()]; if(!file)continue;
  const d=await getDocument({data:new Uint8Array(fs.readFileSync(file)),isEvalSupported:false,disableFontFace:true,verbosity:0}).promise;

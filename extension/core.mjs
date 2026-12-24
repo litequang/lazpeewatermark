@@ -17,8 +17,8 @@ export function classify(items, viewport) {
   if(t) return 'tiktok';
   return bottom.includes('goi1900') && bottom.includes('giaohangtoanquoc')?'shopee-service':'shopee-other';
 }
-export const DEFAULT_FOOTER_TEXT = 'Túi Bánh Mì Hà Nội • Hỗ trợ: 0904689162\nIN THEO YÊU CẦU TỪ 5000 TÚI';
-export const PRESET_VERSION=2;
+export const DEFAULT_FOOTER_TEXT = 'Túi Bánh Mì Hà Nội - Hotline: 0904689162\nĐẶT MẪU THƯƠNG HIỆU RIÊNG TỪ 5000 TÚI';
+export const PRESET_VERSION=3;
 export const DEFAULTS = {
   tiktok:{x:.035,y:.926,w:.93,h:.06,text:DEFAULT_FOOTER_TEXT,theme:'dark',enabled:true},
   'shopee-service':{x:.035,y:.926,w:.93,h:.06,text:DEFAULT_FOOTER_TEXT,theme:'dark',enabled:true},
@@ -44,10 +44,13 @@ export function sourceFromHash(hash) {
 }
 export function migratePresets(saved,version) {
   const result=structuredClone(DEFAULTS);
+  const shared=saved?.tiktok??saved?.['shopee-service']??saved?.['shopee-other'];
+  const text=version>=3?String(shared?.text??DEFAULT_FOOTER_TEXT).slice(0,160):DEFAULT_FOOTER_TEXT;
+  const theme=shared?.theme==='light'?'light':'dark';
   for(const k of Object.keys(DEFAULTS)){
-    if(!saved?.[k])continue;
-    const prior=saved[k];
-    result[k]={...DEFAULTS[k],...(version>=1?clampRect(prior):{}),text:String(prior.text==='THÔNG TIN SHOP'?DEFAULTS[k].text:(prior.text??DEFAULTS[k].text)).slice(0,160),theme:prior.theme==='light'?'light':'dark',enabled:k==='shopee-other'&&!(version>=PRESET_VERSION)?true:!!prior.enabled};
+    const prior=saved?.[k];
+    result[k]={...DEFAULTS[k],...(prior&&version>=1?clampRect(prior):{}),text,theme,
+      enabled:prior&&!(k==='shopee-other'&&!(version>=2))?!!prior.enabled:DEFAULTS[k].enabled};
   }
   return result;
 }

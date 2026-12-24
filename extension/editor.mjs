@@ -8,30 +8,37 @@ pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import
 const $=i=>document.getElementById(i), orig=$('original'), overlay=$('overlay');
 let pdf,bytes,pages=[],promoRects=[],promoLink='',promoEnabled=false,index=0,presets=structuredClone(DEFAULTS),busy=false,renderTask=null,seq=0,drag=null,sourceUrl=null,stale=false,manual=false,queued=null,autoEnabled=true,panelMode=location.pathname.endsWith('/panel.html'),panelWindow=null,selectedSource=null,autoApply=false,autoEvaluating=false,activePdfTab=null,activePreview=null;
 const storage=globalThis.chrome?.storage;
+const footerFace=new FontFace('LazPeeExpanded', 'url('+new URL('./fonts/LazPeeWide-Bold.woff',import.meta.url).href+')', {weight:'700'});
+const fontReady=footerFace.load().then(face=>document.fonts.add(face)).catch(e=>console.warn('Footer font unavailable',e.message));
+const footerFont='LazPeeExpanded, Arial, sans-serif';
 const status=t=>$('status').textContent=t;
 const extensionBase=()=>globalThis.chrome?.runtime?.getURL('')||'chrome-extension://unavailable/';
 const setBusy=b=>{busy=b;const locked=b||!pdf||stale;const mode=$('batch-mode');if(mode)mode.textContent=ownsPreview(activePdfTab,activePreview,extensionBase())?'PHIẾU NỘI BỘ':'PDF gốc';$('load-url').disabled=b;$('file').disabled=b;$('export').disabled=locked;$('print-internal').disabled=locked;$('open-internal').disabled=locked;$('original-btn').disabled=locked;$('apply-current').disabled=locked||!panelMode||!canApply(activePdfTab,sourceUrl,activePreview,extensionBase());$('restore-current').disabled=b||!panelMode||!ownsPreview(activePdfTab,activePreview,extensionBase());};
 function preset(){return presets[$('preset').value];}
 function syncFields(){let r=preset();$('enabled').checked=r.enabled;$('custom').value=r.text;$('footer-theme').value=r.theme;for(const k of ['x','y','w','h']) $(k).value=(r[k]*100).toFixed(1);draw();}
-function readFields(){const r=preset();Object.assign(r,clampRect(Object.fromEntries(['x','y','w','h'].map(k=>[k,Number($(k).value)/100]))));r.text=$('custom').value;r.theme=$('footer-theme').value;r.enabled=$('enabled').checked;syncFields();}
+function readFields(){const r=preset();Object.assign(r,clampRect(Object.fromEntries(['x','y','w','h'].map(k=>[k,Number($(k).value)/100]))));for(const item of Object.values(presets)){item.text=$('custom').value;item.theme=$('footer-theme').value;}r.enabled=$('enabled').checked;syncFields();}
 function actualPreset(i){const kind=pages[i];return kind==='unknown'?null:presets[kind];}
 function paintFooter(ctx,r,w,h,outline=false){
  const x=r.x*w,y=r.y*h,rw=r.w*w,rh=r.h*h,dark=r.theme!=='light';
  ctx.fillStyle=dark?'#000':'#fff';ctx.fillRect(x,y,rw,rh);
  const lines=String(r.text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,5);
  ctx.save();ctx.beginPath();ctx.rect(x,y,rw,rh);ctx.clip();ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle=dark?'#fff':'#000';
- const step=rh*.92/Math.max(1,lines.length),maxW=rw*.96;
- lines.forEach((line,i)=>{
-   // Fit each line separately. Actual ink height includes Vietnamese accents.
-   ctx.font='bold 100px Arial,sans-serif';const sample=ctx.measureText(line);
-   const ink=Math.max(1,sample.actualBoundingBoxAscent+sample.actualBoundingBoxDescent);
-   const size=Math.min(maxW/Math.max(1,sample.width)*100,step*.86/ink*100);
-   ctx.font='bold '+size+'px Arial,sans-serif';const m=ctx.measureText(line);
-   // Modest horizontal expansion fills the band without excessively stretching short text.
-   const stretch=Math.min(1.65,maxW/Math.max(1,m.width));
-   ctx.save();ctx.translate(x+rw/2,y+rh*.04+step*(i+.5));ctx.scale(stretch,1);
-   ctx.fillText(line,0,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);ctx.restore();
+ // Use natural glyph widths, no horizontal scale. Fit all lines as one vertical block.
+ const maxW=rw*.96,gap=rh*.025,maxH=rh*.96-gap*Math.max(0,lines.length-1);
+ ctx.font='700 100px '+footerFont;
+ const fitted=lines.map(line=>{
+   const metric=ctx.measureText(line),ink=Math.max(1,metric.actualBoundingBoxAscent+metric.actualBoundingBoxDescent);
+   const size=Math.min(maxW/Math.max(1,metric.width)*100,rh*.96/Math.max(1,lines.length)*1.35/ink*100);
+   return {line,size,ink:ink*size/100};
  });
+ const fit=Math.min(1,maxH/Math.max(1,fitted.reduce((sum,l)=>sum+l.ink,0)));
+ const rows=fitted.map(l=>{
+   ctx.font='700 '+(l.size*fit)+'px '+footerFont;const m=ctx.measureText(l.line);
+   return {...l,font:ctx.font,ascent:m.actualBoundingBoxAscent,height:m.actualBoundingBoxAscent+m.actualBoundingBoxDescent};
+ });
+ let top=y+(rh-rows.reduce((sum,l)=>sum+l.height,0)-gap*Math.max(0,rows.length-1))/2;
+ for(const row of rows){ctx.font=row.font;ctx.fillText(row.line,x+rw/2,top+row.ascent);top+=row.height+gap;}
+
  ctx.restore();if(outline){ctx.strokeStyle='#16a77e';ctx.lineWidth=2;ctx.strokeRect(x,y,rw,rh);}
 }
 function draw(){const ctx=overlay.getContext('2d');ctx.clearRect(0,0,overlay.width,overlay.height);if(!pdf||!$('preview').checked)return;const r=actualPreset(index);if(r?.enabled)paintFooter(ctx,r,overlay.width,overlay.height,true);if(promoEnabled&&promoLink&&promoRects[index])paintPromo(ctx,promoRects[index],overlay.width,overlay.height,promoLink,true);if(drag){const q=drag.rect;ctx.strokeStyle='#167b75';ctx.lineWidth=2;ctx.strokeRect(q.x*overlay.width,q.y*overlay.height,q.w*overlay.width,q.h*overlay.height);}}
@@ -40,7 +47,7 @@ async function render(){if(!pdf)return;const ticket=++seq;if(renderTask){renderT
  renderTask=p.render({canvasContext:orig.getContext('2d'),viewport:vp});try{await renderTask.promise}catch(e){if(e.name!=='RenderingCancelledException')throw e;return;}if(ticket!==seq)return;
  $('page').textContent=(index+1)+' / '+pages.length;$('kind').textContent=LABELS[pages[index]];$('prev').disabled=index===0;$('next').disabled=index===pages.length-1;if(pages[index]!=='unknown'){$('preset').value=pages[index];syncFields();}draw();
 }
-async function load(data){if(data.length>60*1024*1024)throw Error('PDF quá 60 MB');if(new TextDecoder().decode(data.slice(0,5))!=='%PDF-')throw Error('Không phải PDF');const task=pdfjs.getDocument({data:new Uint8Array(data),isEvalSupported:false,disableFontFace:false,standardFontDataUrl:new URL('./vendor/standard_fonts/',import.meta.url).href,cMapUrl:new URL('./vendor/cmaps/',import.meta.url).href,cMapPacked:true});const next=await task.promise;if(next.numPages>500){await next.destroy();throw Error('Tối đa 500 trang cho bản demo');}
+async function load(data){await fontReady;if(data.length>60*1024*1024)throw Error('PDF quá 60 MB');if(new TextDecoder().decode(data.slice(0,5))!=='%PDF-')throw Error('Không phải PDF');const task=pdfjs.getDocument({data:new Uint8Array(data),isEvalSupported:false,disableFontFace:false,standardFontDataUrl:new URL('./vendor/standard_fonts/',import.meta.url).href,cMapUrl:new URL('./vendor/cmaps/',import.meta.url).href,cMapPacked:true});const next=await task.promise;if(next.numPages>500){await next.destroy();throw Error('Tối đa 500 trang cho bản demo');}
  const found=[],rects=[];for(let i=1;i<=next.numPages;i++){const p=await next.getPage(i),t=await p.getTextContent(),v=p.getViewport({scale:1}),items=t.items.filter(x=>typeof x.str==='string'),kind=classify(items,v);found.push(kind);rects.push(knownPromo(items,v,kind));if(i%10===0)status('Đang phân tích '+i+'/'+next.numPages+' trang');}
  if(pdf)await pdf.destroy();pdf=next;bytes=new Uint8Array(data);pages=found;promoRects=rects;index=0;if($('batch-number')){$('batch-number').textContent=String(pages.length);}const c={};pages.forEach(k=>c[k]=(c[k]||0)+1);$('summary').textContent=Object.entries(c).map(([k,n])=>LABELS[k]+': '+n).join(' | ');await render();updatePromo();status('Đã đọc '+pages.length+' trang. Bản gốc không thay đổi.');}
 async function run(fn){if(busy)return;setBusy(true);try{await fn()}catch(e){status('Lỗi: '+e.message)}finally{setBusy(false);if(queued){const q=queued;queued=null;setTimeout(()=>capture(q),0)}}}
@@ -52,7 +59,7 @@ $('next').onclick=()=>{if(index<pages.length-1){index++;render().catch(e=>status
 $('preset').onchange=syncFields;$('preview').onchange=draw;
 for(const k of ['x','y','w','h','enabled','custom','footer-theme']) $(k).addEventListener('change',readFields);
 $('save').onclick=async()=>{readFields();if(storage?.local)await storage.local.set({presets,presetVersion:PRESET_VERSION});else localStorage.setItem('presets',JSON.stringify(presets));localStorage.setItem('presetVersion',String(PRESET_VERSION));status('Đã lưu cấu hình trên máy.');if(panelMode&&autoApply&&autoEnabled)await followTab();};
-$('reset').onclick=()=>{presets[$('preset').value]=structuredClone(DEFAULTS[$('preset').value]);syncFields();};
+$('reset').onclick=()=>{presets[$('preset').value]=structuredClone(DEFAULTS[$('preset').value]);for(const item of Object.values(presets)){item.text=DEFAULTS.tiktok.text;item.theme=DEFAULTS.tiktok.theme;}syncFields();};
 function point(e){const r=overlay.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};}
 overlay.onpointerdown=e=>{if(!pdf||pages[index]==='unknown'||!$('preview').checked)return;const p=point(e);drag={start:p,rect:{...p,w:0,h:0}};overlay.setPointerCapture(e.pointerId);};
 overlay.onpointermove=e=>{if(!drag)return;const p=point(e),s=drag.start;drag.rect={x:Math.min(s.x,p.x),y:Math.min(s.y,p.y),w:Math.abs(p.x-s.x),h:Math.abs(p.y-s.y)};draw();};
@@ -65,7 +72,7 @@ $('auto').onchange=async()=>{try{const enabled=$('auto').checked;await configure
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&bytes&&!busy&&!stale){e.preventDefault();openPdf(bytes);}});
 
 async function makeInternal(){
- readFields();const doc=await PDFLib.PDFDocument.load(bytes);doc.setTitle('LazPee - PHIẾU NỘI BỘ');const entries=doc.getPages();
+ await fontReady;readFields();const doc=await PDFLib.PDFDocument.load(bytes);doc.setTitle('LazPee - PHIẾU NỘI BỘ');const entries=doc.getPages();
  let applied=0,qrApplied=0;
  if(promoEnabled)validateTikTokShopUrl(promoLink);
  for(let i=0;i<entries.length;i++){
@@ -252,6 +259,7 @@ function showView(view){
 }
 for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>showView(btn.dataset.view);
 async function init(){
+ await fontReady;
  const local=storage?.local?await storage.local.get(['presets','presetVersion','autoCapture','autoApplyInternal','promoLink','promoEnabled']):{presets:JSON.parse(localStorage.getItem('presets')||'null'),presetVersion:Number(localStorage.getItem('presetVersion')),autoApplyInternal:localStorage.getItem('autoApplyInternal')==='true',promoLink:localStorage.getItem('promoLink'),promoEnabled:localStorage.getItem('promoEnabled')==='true'};
  presets=migratePresets(local.presets,local.presetVersion);syncFields();try{if(local.promoLink)promoLink=validateTikTokShopUrl(local.promoLink);}catch{}promoEnabled=!!promoLink&&local.promoEnabled===true;$('promo-url').value=promoLink;updatePromo();
  if(storage?.local&&local.presetVersion!==PRESET_VERSION)await storage.local.set({presets,presetVersion:PRESET_VERSION});
