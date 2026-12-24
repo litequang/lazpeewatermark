@@ -1,7 +1,7 @@
 import {chromium} from 'playwright-core';
 import serverless from '@sparticuz/chromium';
 import http from 'node:http';
-import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {PDFDocument,StandardFonts,PDFName,PDFDict} from 'pdf-lib';
 import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';
 const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'lazpee-test-'));
 const ext=path.resolve('dist/LazPeeWatermark');
@@ -16,6 +16,13 @@ try{
  await p.goto(base+'/editor.html');
  const input=process.env.SAMPLE_TIKTOK || path.join(tmp,'fixture.pdf');
  if(!process.env.SAMPLE_TIKTOK){const d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica);const page=d.addPage([298,420]);page.drawText('TikTok',{x:10,y:390,font:f});page.drawText('Order ID: TEST',{x:160,y:15,size:6,font:f});page.drawText('Package ID: TEST',{x:160,y:8,size:6,font:f});for(const [str,y] of [['Nhan uu dai den 40Tr',247.37],['VND khi mo shop moi',256.22],['tren TikTok.',265.07],['Quet QR ngay!',273.92]])page.drawText(str,{x:64.67,y:420-y,size:7.68,font:f});await fs.writeFile(input,await d.save());}
+ const mixedInput=process.env.MIXED_SHOPEE||path.join(tmp,'mixed-shopee.pdf');
+ if(!process.env.MIXED_SHOPEE){
+   const d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica);
+   for(let i=0;i<3;i++){const pg=d.addPage([297.12,419.04]);pg.drawText('Ma van don: TEST',{x:10,y:395,size:10,font:f});pg.drawText('Ma don hang: TEST',{x:10,y:280,size:10,font:f});pg.drawText(i===0?'Duoc dong kiem - Chuyen hoan':'Goi 1900 - Giao hang toan quoc',{x:10,y:12,size:8,font:f});}
+   await fs.writeFile(mixedInput,await d.save());
+ }
+ function imageCount(pg){return pg.node.Resources()?.lookupMaybe(PDFName.of('XObject'),PDFDict)?.keys().length||0;}
  if(real){
  const worker=ctx.serviceWorkers()[0];
  await p.waitForFunction(async()=>(await chrome.sidePanel.getPanelBehavior()).openPanelOnActionClick===true,{timeout:30000});
@@ -94,6 +101,39 @@ try{
  await new Promise(r=>setTimeout(r,800));assert.equal(originalTab.url(),fake3);
  console.log('PASS enable auto after current source has loaded');
 
+ // All three recognized Shopee pages are enabled by default.
+ const mixedUrl=fake.replace('fixture=1','fixture=mixed');
+ const mixedBytes=await fs.readFile(mixedInput);
+ await ctx.route(mixedUrl,async route=>{if(route.request().resourceType()==='document')await route.fulfill({contentType:'text/html',body:'ORIGINAL MIXED PDF'});else await route.fulfill({contentType:'application/pdf',body:mixedBytes});});
+ await originalTab.goto(mixedUrl).catch(()=>{});
+ await originalTab.waitForURL(/chrome-extension:\/\/[^/]+\/viewer\.html#/,{timeout:30000});
+ await originalTab.locator('#view-status').filter({hasText:'Đã chỉnh 3/3 trang, giữ nguyên 0 trang'}).waitFor({timeout:30000});
+ const mixSrc=await originalTab.locator('#viewer').getAttribute('src');
+ const mixOut=await originalTab.evaluate(async u=>Array.from(new Uint8Array(await (await fetch(u.split('#')[0])).arrayBuffer())),mixSrc);
+ const origMix=await PDFDocument.load(mixedBytes),editMix=await PDFDocument.load(Uint8Array.from(mixOut));
+ assert.equal(editMix.getPageCount(),3);assert.deepEqual(editMix.getPages().map(x=>x.getSize()),origMix.getPages().map(x=>x.getSize()));
+ for(const idx of [0,1,2])assert.equal(imageCount(editMix.getPage(idx)),imageCount(origMix.getPage(idx))+1);
+ await originalTab.locator('#restore').click();await originalTab.waitForURL(mixedUrl,{timeout:30000});
+ console.log('PASS automatic mixed Shopee batch: 3/3 edited, restore works');
+ // Explicitly disabling one preset still skips its pages without blocking the rest.
+ await panel.evaluate(()=>document.querySelector('#tab-settings').click());
+ await panel.locator('#preset').selectOption('shopee-other');
+ await panel.locator('#enabled').uncheck();
+ await panel.evaluate(()=>document.querySelector('#save').click());
+ await panel.locator('#status').filter({hasText:'Đã giữ PDF gốc'}).waitFor({timeout:30000});
+ const partialUrl=fake.replace('fixture=1','fixture=partial');
+ await ctx.route(partialUrl,async route=>{if(route.request().resourceType()==='document')await route.fulfill({contentType:'text/html',body:'ORIGINAL PARTIAL PDF'});else await route.fulfill({contentType:'application/pdf',body:mixedBytes});});
+ await originalTab.bringToFront();await originalTab.goto(partialUrl).catch(()=>{});
+ await originalTab.waitForURL(/chrome-extension:\/\/[^/]+\/viewer\.html#/,{timeout:30000});
+ await originalTab.locator('#view-status').filter({hasText:'Đã chỉnh 2/3 trang, giữ nguyên 1 trang'}).waitFor({timeout:30000});
+ const partialSrc=await originalTab.locator('#viewer').getAttribute('src');
+ const partialOut=await originalTab.evaluate(async u=>Array.from(new Uint8Array(await (await fetch(u.split('#')[0])).arrayBuffer())),partialSrc);
+ const partialDoc=await PDFDocument.load(Uint8Array.from(partialOut));
+ assert.equal(imageCount(partialDoc.getPage(0)),imageCount(origMix.getPage(0)));
+ for(const idx of [1,2])assert.equal(imageCount(partialDoc.getPage(idx)),imageCount(origMix.getPage(idx))+1);
+ await originalTab.locator('#restore').click();await originalTab.waitForURL(partialUrl,{timeout:30000});
+ await panel.evaluate(()=>document.querySelector('#tab-main').click());
+ console.log('PASS explicitly disabled other layout remains unchanged, 2/3 automatically edited');
  const other=await ctx.newPage();await other.bringToFront();await other.goto('about:blank');await panel.locator('#status').filter({hasText:'Chọn lại tab PDF'}).waitFor({timeout:30000});assert.equal(await panel.locator('#apply-current').isEnabled(),false);
  await panel.close();await originalTab.close();await other.close();await p.bringToFront();
  console.log('PASS actual MV3 side panel configuration, active PDF detection, no interception and stale batch lock');
@@ -136,6 +176,16 @@ await p.locator('#file').setInputFiles(input);await p.locator('#status').filter(
  console.log('PASS exported footer and QR contain only configured text, no internal warning drawn');
  await p.locator('#promo-toggle').click();console.log('PASS internal TikTok QR preview and export, not original PDF');
  if(process.env.SAMPLE_SHOPEE){await p.locator('#file').setInputFiles(process.env.SAMPLE_SHOPEE);await p.locator('#status').filter({hasText:'Đã đọc 79'}).waitFor({timeout:90000});assert.match(await p.locator('#summary').innerText(),/dịch vụ: 64/);assert.match(await p.locator('#summary').innerText(),/khác: 15/);assert.match(await p.locator('#kind').innerText(),/Shopee/);}
+ // Exercise the same mixed-page PDF export locally (real samples optional, never committed).
+ await p.locator('#file').setInputFiles(mixedInput);
+ await p.locator('#status').filter({hasText:'Đã đọc 3'}).waitFor({timeout:90000});
+ assert.match(await p.locator('#summary').innerText(),/dịch vụ: 2/);assert.match(await p.locator('#summary').innerText(),/khác: 1/);
+ const mixedDL=p.waitForEvent('download');await p.locator('#export').click();const mixFile=await mixedDL;
+ const mixOutPath=process.env.MIXED_OUTPUT||path.join(tmp,'mixed-output.pdf');await mixFile.saveAs(mixOutPath);
+ const initialMixed=await PDFDocument.load(await fs.readFile(mixedInput)),finalMixed=await PDFDocument.load(await fs.readFile(mixOutPath));
+ assert.equal(finalMixed.getPageCount(),3);
+ for(const idx of [0,1,2])assert.equal(imageCount(finalMixed.getPage(idx)),imageCount(initialMixed.getPage(idx))+1);
+ console.log('PASS mixed Shopee PDF export applies all three pages');
  const fakeQR=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,128);x.fillStyle='#000';x.fillRect(16,16,32,32);x.fillRect(80,80,32,32);return c.toDataURL('image/png').split(',')[1];});
  await p.locator('#qr-file').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(fakeQR,'base64')});
  await p.locator('#qr-export').waitFor({state:'visible'});await p.waitForFunction(()=>!document.querySelector('#qr-export').disabled);

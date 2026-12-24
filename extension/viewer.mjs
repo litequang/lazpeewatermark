@@ -18,7 +18,7 @@ async function init(){
  localBlob=URL.createObjectURL(new Blob([data],{type:'application/pdf'}));
  const viewer=document.querySelector('#viewer');viewer.src=localBlob+'#toolbar=1&navpanes=1';
  const link=document.querySelector('#open-pdf');link.href=localBlob;link.hidden=false;
- status('Dùng nút máy in trong trình xem PDF phía dưới. Nếu không hiện, chọn Mở PDF nội bộ.');
+ status((Number.isInteger(rec.applied)&&Number.isInteger(rec.total)?'Đã chỉnh '+rec.applied+'/'+rec.total+' trang, giữ nguyên '+(rec.total-rec.applied)+' trang. ':'')+'Dùng nút máy in trong trình xem PDF phía dưới. Nếu không hiện, chọn Mở PDF nội bộ.');
  chrome.runtime.sendMessage({type:'viewer-ready',tabId,viewerUrl:location.href}).catch(()=>{});
 }
 document.querySelector('#restore').onclick=()=>history.back();

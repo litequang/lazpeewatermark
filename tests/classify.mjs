@@ -20,7 +20,9 @@ const rule=redirectRule('chrome-extension://fake/editor.html');assert.deepEqual(
 assert.equal(rule.action.redirect.regexSubstitution,'chrome-extension://fake/editor.html#source='+String.raw`\1`);
 const old=migratePresets({tiktok:{x:.2,y:.9,w:.5,h:.04,text:'saved',enabled:true}},undefined);
 assert.equal(old.tiktok.y,.926);assert.equal(old.tiktok.h,.06);assert.equal(old.tiktok.text,'saved');assert.equal(migratePresets({tiktok:{...old.tiktok,y:.8}},1).tiktok.y,.8);
-assert.equal(DEFAULTS['shopee-other'].enabled,false);
+assert.equal(DEFAULTS['shopee-other'].enabled,true);
+assert.equal(migratePresets({'shopee-other':{...DEFAULTS['shopee-other'],enabled:false}},1)['shopee-other'].enabled,true);
+assert.equal(migratePresets({'shopee-other':{...DEFAULTS['shopee-other'],enabled:false}},2)['shopee-other'].enabled,false);
 for(const r of Object.values(DEFAULTS)){assert.equal(r.theme,'dark');assert.equal(r.text,'Túi Bánh Mì Hà Nội • Hỗ trợ: 0904689162\nIN THEO YÊU CẦU TỪ 5000 TÚI');}
 assert.equal(migratePresets({tiktok:{...old.tiktok,text:'THÔNG TIN SHOP'}},1).tiktok.text,DEFAULTS.tiktok.text);
 assert.equal(migratePresets({tiktok:{...old.tiktok,theme:'light'}},1).tiktok.theme,'light');

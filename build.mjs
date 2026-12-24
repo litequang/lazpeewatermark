@@ -1,4 +1,4 @@
 import fs from 'node:fs';import path from 'node:path';import {execFileSync} from 'node:child_process';
 fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});fs.cpSync('extension','dist/LazPeeWatermark',{recursive:true});const v='dist/LazPeeWatermark/vendor';fs.mkdirSync(v,{recursive:true});
 for(const [src,dst] of [['pdf-lib/dist/pdf-lib.min.js','pdf-lib.min.js'],['pdfjs-dist/build/pdf.min.mjs','pdf.min.mjs'],['pdfjs-dist/build/pdf.worker.min.mjs','pdf.worker.min.mjs'],['pdfjs-dist/standard_fonts','standard_fonts'],['pdfjs-dist/cmaps','cmaps'],['pdf-lib/LICENSE.md','pdf-lib-LICENSE.md'],['pdfjs-dist/LICENSE','pdfjs-LICENSE'],['qrcode-generator/qrcode.js','qrcode.js'],['qrcode-generator/README.md','qrcode-generator-README.md']])fs.cpSync('node_modules/'+src,path.join(v,dst),{recursive:true});
-execFileSync('python3',['-c',"import shutil; shutil.make_archive('dist/LazPeeWatermark-1.2.7', 'zip', 'dist/LazPeeWatermark')"]);
+execFileSync('python3',['-c',"import shutil; shutil.make_archive('dist/LazPeeWatermark-1.2.8', 'zip', 'dist/LazPeeWatermark')"]);
