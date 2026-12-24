@@ -1,4 +1,4 @@
-name: Build demo
+name: Build and test
 on:
   push:
   workflow_dispatch:
@@ -15,7 +15,13 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:browser
+      - name: Install Chrome for Testing
+        run: |
+          curl -fsSL --retry 3 https://storage.googleapis.com/chrome-for-testing-public/145.0.7632.6/linux64/chrome-linux64.zip -o "$RUNNER_TEMP/chrome.zip"
+          unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP/chrome"
+      - name: Test actual extension and Sapo interception
+        run: CHROMIUM="$RUNNER_TEMP/chrome/chrome-linux64/chrome" npm run test:browser
       - uses: actions/upload-artifact@v4
         with:
-          name: LazPeeWatermark-0.1.0-Demo
-          path: dist/LazPeeWatermark-0.1.0-Demo.zip
+          name: LazPeeWatermark-1.0.0
+          path: dist/LazPeeWatermark-1.0.0.zip

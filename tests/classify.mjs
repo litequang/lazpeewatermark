@@ -1,6 +1,6 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {classify,validateUrl,clampRect} from '../extension/core.mjs';
+import {classify,validateUrl,clampRect,redirectRule,sourceFromHash,SAPO_PATTERN,migratePresets,DEFAULTS} from '../extension/core.mjs';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 const v={height:100,convertToViewportPoint:(x,y)=>[x,100-y]};
 const it=(str,y)=>({str,transform:[1,0,0,1,0,y]});
@@ -12,6 +12,15 @@ assert.throws(()=>validateUrl('https://evil.example/test.pdf'));
 assert.throws(()=>validateUrl('https://s3-ap-southeast-1.amazonaws.com/other/foo.pdf'));
 assert.ok(validateUrl('https://s3-ap-southeast-1.amazonaws.com/sapo-sale-channels/shopee/123/shipping_label/sample.pdf'));
 assert.ok(clampRect({x:.9,y:.9,w:.5,h:.5}).w<=.1);
+const url='https://s3-ap-southeast-1.amazonaws.com/sapo-sale-channels/shopee/123/shipping_label/sample.pdf?x=abc%20z';
+assert.match(url,new RegExp(SAPO_PATTERN));assert.equal(sourceFromHash('#source='+url),url);
+assert.doesNotMatch('https://s3-ap-southeast-1.amazonaws.com/another-bucket/test.pdf',new RegExp(SAPO_PATTERN));
+assert.doesNotMatch('https://s3-ap-southeast-1.amazonaws.com.evil.test/sapo-sale-channels/shopee/123/shipping_label/sample.pdf',new RegExp(SAPO_PATTERN));
+const rule=redirectRule('chrome-extension://fake/editor.html');assert.deepEqual(rule.condition.resourceTypes,['main_frame']);assert.deepEqual(rule.condition.requestMethods,['get']);
+assert.equal(rule.action.redirect.regexSubstitution,'chrome-extension://fake/editor.html#source='+String.raw`\1`);
+const old=migratePresets({tiktok:{x:.2,y:.9,w:.5,h:.04,text:'saved',enabled:true}},undefined);
+assert.equal(old.tiktok.y,.926);assert.equal(old.tiktok.h,.06);assert.equal(old.tiktok.text,'saved');assert.equal(migratePresets({tiktok:{...old.tiktok,y:.8}},1).tiktok.y,.8);
+assert.equal(DEFAULTS['shopee-other'].enabled,false);
 for (const [name,expected] of [['tiktok',7],['shopee',79]]){
  const file=process.env['SAMPLE_'+name.toUpperCase()]; if(!file)continue;
  const d=await getDocument({data:new Uint8Array(fs.readFileSync(file)),isEvalSupported:false,disableFontFace:true,verbosity:0}).promise;

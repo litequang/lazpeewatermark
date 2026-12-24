@@ -18,13 +18,34 @@ export function classify(items, viewport) {
   return bottom.includes('goi1900') && bottom.includes('giaohangtoanquoc')?'shopee-service':'shopee-other';
 }
 export const DEFAULTS = {
-  tiktok:{x:.035,y:.95,w:.93,h:.043,text:'THÔNG TIN SHOP',enabled:true},
-  'shopee-service':{x:.035,y:.95,w:.93,h:.043,text:'THÔNG TIN SHOP',enabled:true},
-  'shopee-other':{x:.035,y:.95,w:.93,h:.043,text:'THÔNG TIN SHOP',enabled:false}
+  tiktok:{x:.035,y:.926,w:.93,h:.06,text:'THÔNG TIN SHOP',enabled:true},
+  'shopee-service':{x:.035,y:.926,w:.93,h:.06,text:'THÔNG TIN SHOP',enabled:true},
+  'shopee-other':{x:.035,y:.926,w:.93,h:.06,text:'THÔNG TIN SHOP',enabled:false}
 };
 export const LABELS={tiktok:'TikTok', 'shopee-service':'Shopee • có chân trang dịch vụ','shopee-other':'Shopee • mẫu chân trang khác',unknown:'Chưa xác định'};
 export function clampRect(r){
   const n=(x,a,b)=>Math.max(a,Math.min(b,Number.isFinite(+x)?+x:a));
   const x=n(r.x,0,.95),y=n(r.y,0,.95);
   return {x,y,w:n(r.w,.03,1-x),h:n(r.h,.025,1-y)};
+}
+
+// Capture only a top-level GET navigation to the exact Sapo shipping-label path.
+// Fetch/XHR (PDF bytes), other S3 objects and other PDF viewers are unaffected.
+export const SAPO_PATTERN=String.raw`^(https://s3-ap-southeast-1\.amazonaws\.com/sapo-sale-channels/[a-z0-9_-]+/[0-9]+/shipping_label/[A-Za-z0-9_-]+\.pdf(\?[^#]*)?)$`;
+export const AUTO_RULE_ID=101;
+export function redirectRule(editorUrl){
+  return {id:AUTO_RULE_ID,priority:1,action:{type:'redirect',redirect:{regexSubstitution:editorUrl+'#source=\\1'}},condition:{regexFilter:SAPO_PATTERN,isUrlFilterCaseSensitive:true,resourceTypes:['main_frame'],requestMethods:['get']}};
+}
+export function sourceFromHash(hash) {
+  if(!hash.startsWith('#source='))return null;
+  return validateUrl(hash.slice(8));
+}
+export function migratePresets(saved,version) {
+  const result=structuredClone(DEFAULTS);
+  for(const k of Object.keys(DEFAULTS)){
+    if(!saved?.[k])continue;
+    const prior=saved[k];
+    result[k]={...DEFAULTS[k],...(version===1?clampRect(prior):{}),text:String(prior.text??DEFAULTS[k].text).slice(0,160),enabled:!!prior.enabled};
+  }
+  return result;
 }

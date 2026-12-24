@@ -1,3 +1,35 @@
+# LazPee Watermark v1.0.0
+
+Chrome/Edge MV3, xử lý local-first. Bản nội bộ tùy chỉnh footer và thẻ QR riêng; vận đơn chính thức giữ nguyên.
+
+## Cài đặt
+
+1. Giải nén ZIP, mở `chrome://extensions`, bật Developer mode, Load unpacked, chọn thư mục chứa manifest.json.
+2. Nếu cập nhật từ 0.1.0, chép đè thư mục extension đang cài rồi Reload để giữ cấu hình. Chấp nhận quyền nhận diện URL Sapo nếu Chrome yêu cầu. Tắt bản demo cài ở thư mục khác để tránh hai extension cùng xử lý.
+3. Mở chức năng in hàng loạt của Sapo như bình thường. Khi tab mở đúng link PDF shipping_label, LazPee tự chuyển tab đó sang editor và nạp PDF, không cần copy link.
+4. Tùy chỉnh footer nội bộ, xem trước, lưu mẫu. Mặc định X 3,5%, Y 92,6%, rộng 93%, cao 6%. Khi nâng cấp từ demo: chuyển tọa độ về mặc định này một lần và giữ nội dung đã nhập. Mẫu Shopee khác vẫn tắt mặc định nếu chưa chủ động bật.
+5. **In vận đơn gốc** mở đúng PDF chưa sửa; Ctrl+P cũng mở PDF gốc. **Mở để in bản nội bộ** mở PDF đã tùy chỉnh trong viewer riêng (bấm nút in của Chrome); **Tải PDF nội bộ** lưu file có nhãn cảnh báo. Khi không nhận link hoặc PDF không hợp lệ, dùng Mở link gốc hoặc tắt Tự mở khi Sapo in PDF. Không tự gửi lệnh in.
+6. Thẻ QR riêng: tải ảnh QR vuông PNG/JPG, nhập lời mời liên hệ, xuất PDF 60×25 mm. QR không được chèn vào vận đơn. Kiểm tra quét QR thật trước khi sử dụng và chỉ dùng tại nơi cho phép tài liệu giới thiệu.
+
+## Phạm vi và kỹ thuật
+
+Chỉ redirect GET `main_frame` có HTTPS, host S3 chính xác và path `/sapo-sale-channels/<sàn>/<id>/shipping_label/<tệp>.pdf` bằng DNR dynamic rule; không đổi phản hồi mạng, không bắt toàn bộ PDF, không gọi API tạo đơn. URL được chuyển qua fragment, kiểm định lại, xóa fragment và lưu tạm trong session của tab tới khi đóng. Request fetch đọc PDF là subresource nên không tự quay vòng redirect. Nút bỏ qua mở link gốc ở tab mới có allow rule riêng theo tab (xóa khi đóng). Cần quyền host S3 và miền Sapo; chế độ auto bật mặc định và có nút tắt. Nếu Sapo thay sang blob/iframe hoặc tải trực tiếp thì cần kiểm thử và điều chỉnh adapter riêng. Không ghi dữ liệu khách vào repo/telemetry.
+
+Nhận dạng bằng anchor text từng trang đã thử trên hai PDF Sapo: TikTok 7/7; Shopee 79/79 (64 có footer dịch vụ, 15 kiểu khác). Không dựa vào prefix URL (cả hai dùng `shopee`). Mẫu lạ bỏ qua; chưa xác nhận logo ảnh. Bản nội bộ có nhãn KHÔNG DÁN KIỆN; không thay QR vận chuyển hoặc QR TikTok bằng QR ngoài sàn. [Quy định TikTok](https://seller-vn.tiktok.com/university/essay?knowledge_id=6837773789824770) và [Shopee](https://help.shopee.vn/portal/4/article/77250).
+
+## Build và kiểm thử
+
+```sh
+npm ci
+npm test
+npm run build
+npm run test:browser
+```
+
+ZIP: `dist/LazPeeWatermark-1.0.0.zip`. Editor chạy Chromium local và kiểm thử với PDF giả lập; CI chạy thêm Chrome for Testing với MV3 thật, link/nguồn PDF giả lập để xác minh rule redirect, đọc PDF, bỏ qua và bật/tắt. Không lưu PDF thật hoặc QR thật. Nghiệm thu Sapo có đăng nhập và máy in Windows thật là bước riêng.
+
+## Lịch sử khảo sát
+
 # LazPee Watermark
 
 Demo 0.1.0 — 24/12/2026. Có editor Chrome MV3; chưa kiểm thử tự bắt link trên PC thật hoặc tích hợp trực tiếp luồng Sapo.
