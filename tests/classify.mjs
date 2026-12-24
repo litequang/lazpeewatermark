@@ -21,6 +21,10 @@ assert.equal(rule.action.redirect.regexSubstitution,'chrome-extension://fake/edi
 const old=migratePresets({tiktok:{x:.2,y:.9,w:.5,h:.04,text:'saved',enabled:true}},undefined);
 assert.equal(old.tiktok.y,.926);assert.equal(old.tiktok.h,.06);assert.equal(old.tiktok.text,'saved');assert.equal(migratePresets({tiktok:{...old.tiktok,y:.8}},1).tiktok.y,.8);
 assert.equal(DEFAULTS['shopee-other'].enabled,false);
+for(const r of Object.values(DEFAULTS)){assert.equal(r.theme,'dark');assert.equal(r.text,'Túi Bánh Mì Hà Nội • Hỗ trợ: 0904689162\nIN THEO YÊU CẦU TỪ 5000 TÚI');}
+assert.equal(migratePresets({tiktok:{...old.tiktok,text:'THÔNG TIN SHOP'}},1).tiktok.text,DEFAULTS.tiktok.text);
+assert.equal(migratePresets({tiktok:{...old.tiktok,theme:'light'}},1).tiktok.theme,'light');
+assert.equal(migratePresets({tiktok:{...old.tiktok,theme:'invalid'}},1).tiktok.theme,'dark');
 for (const [name,expected] of [['tiktok',7],['shopee',79]]){
  const file=process.env['SAMPLE_'+name.toUpperCase()]; if(!file)continue;
  const d=await getDocument({data:new Uint8Array(fs.readFileSync(file)),isEvalSupported:false,disableFontFace:true,verbosity:0}).promise;

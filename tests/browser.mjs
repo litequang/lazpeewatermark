@@ -99,6 +99,23 @@ try{
  console.log('PASS actual MV3 side panel configuration, active PDF detection, no interception and stale batch lock');
 }
 await p.locator('#file').setInputFiles(input);await p.locator('#status').filter({hasText:'Đã đọc'}).waitFor({timeout:90000});let summary=await p.locator('#summary').innerText();assert.equal(await p.locator('#x').inputValue(),'3.5');assert.equal(await p.locator('#y').inputValue(),'92.6');assert.equal(await p.locator('#w').inputValue(),'93.0');assert.equal(await p.locator('#h').inputValue(),'6.0');assert.match(summary,/TikTok: [17]/);
+ const defaultText='Túi Bánh Mì Hà Nội • Hỗ trợ: 0904689162\nIN THEO YÊU CẦU TỪ 5000 TÚI';
+ assert.equal(await p.locator('#custom').inputValue(),defaultText);
+ assert.equal(await p.locator('#footer-theme').inputValue(),'dark');
+ const bandPixel=()=>p.locator('#overlay').evaluate(c=>Array.from(c.getContext('2d').getImageData(Math.round(c.width*.045),Math.round(c.height*.931),1,1).data));
+ assert.deepEqual(await bandPixel(),[0,0,0,255]);
+ const spans=await p.locator('#overlay').evaluate(c=>{
+   const ctx=c.getContext('2d'),x=Math.ceil(c.width*.035+2),y=Math.ceil(c.height*.926+2),w=Math.floor(c.width*.93-4),h=Math.floor(c.height*.06-4),d=ctx.getImageData(x,y,w,h).data;
+   return [0,1].map(k=>{let left=w,right=-1;for(let j=Math.floor(k*h/2);j<Math.floor((k+1)*h/2);j++)for(let i=0;i<w;i++){const a=(j*w+i)*4;if(d[a]>210&&d[a+1]>210&&d[a+2]>210){left=Math.min(left,i);right=Math.max(right,i);}}return (right-left+1)/w;});
+ });
+ assert.ok(spans.every(n=>n>.85),'both default lines fill the band: '+spans);
+ const defaultDL=p.waitForEvent('download');await p.locator('#export').click();const defaultPdf=await defaultDL;await defaultPdf.saveAs(process.env.DEFAULT_OUTPUT||path.join(tmp,'default-footer.pdf'));
+ await p.locator('#footer-theme').selectOption('light');assert.deepEqual(await bandPixel(),[255,255,255,255]);
+ await p.locator('#save').click();
+ const savedTheme=await p.evaluate(async()=>globalThis.chrome?.storage?.local?(await chrome.storage.local.get('presets')).presets.tiktok.theme:JSON.parse(localStorage.getItem('presets')).tiktok.theme);
+ assert.equal(savedTheme,'light');
+ await p.locator('#reset').click();assert.equal(await p.locator('#footer-theme').inputValue(),'dark');assert.deepEqual(await bandPixel(),[0,0,0,255]);
+ console.log('PASS default content, dark/light preview, persistence, reset and full-width text: '+spans);
  await p.locator('#custom').fill('SHOP DEMO - Kiểm hàng');await p.locator('#save').click();assert.match(await p.locator('#status').innerText(),/Đã lưu/);
  await p.locator('#preview').uncheck();assert.equal(await p.locator('#overlay').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)),false);
  await p.locator('#preview').check();assert.equal(await p.locator('#overlay').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)),true);

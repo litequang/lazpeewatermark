@@ -1,8 +1,8 @@
-# LazPee Watermark v1.2.6
+# LazPee Watermark v1.2.7
 
 Chrome/Edge MV3 side panel local-first. Phiếu nội bộ tùy chỉnh và thẻ QR riêng; vận đơn giao hàng luôn dùng PDF gốc.
 
-**V1.2.6:** chỉ in nội dung tùy chỉnh trong footer và khối QR; bỏ dòng đánh dấu mặc định khỏi bản xem trước và PDF xuất. Cảnh báo nội bộ vẫn ở giao diện và tên tài liệu.
+**V1.2.7:** footer mặc định hai dòng, nền đen chữ trắng, chữ đậm tự căn theo chiều ngang từng dòng. Chọn nền trắng chữ đen trong Cài đặt; cấu hình riêng từng mẫu. Mẫu tùy chỉnh cũ được giữ, mẫu chung cũ được cập nhật. Nút Mặc định khôi phục nội dung và màu mới. QR giữ nền trắng để dễ quét. Cảnh báo nội bộ chỉ ở giao diện và tên tài liệu.
 
 ## Cài và sử dụng
 
@@ -31,7 +31,7 @@ npm run build
 npm run test:browser
 ```
 
-ZIP: `dist/LazPeeWatermark-1.2.6.zip`. CI mô phỏng hai tab nguồn bằng Chrome for Testing MV3, xác minh tab In mặc định, chuyển tab cài đặt, link nguồn, mở viewer cục bộ trong cùng tab, khôi phục và khóa lô cũ; không có tài liệu thật. Chưa nghiệm thu máy in/Chrome Windows. Icon vector nguồn ở assets/lazpee-watermark.svg.
+ZIP: `dist/LazPeeWatermark-1.2.7.zip`. CI mô phỏng hai tab nguồn bằng Chrome for Testing MV3, xác minh tab In mặc định, chuyển tab cài đặt, link nguồn, mở viewer cục bộ trong cùng tab, khôi phục và khóa lô cũ; không có tài liệu thật. Chưa nghiệm thu máy in/Chrome Windows. Icon vector nguồn ở assets/lazpee-watermark.svg.
 
 ## Lịch sử khảo sát
 

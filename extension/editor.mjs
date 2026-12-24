@@ -12,16 +12,26 @@ const status=t=>$('status').textContent=t;
 const extensionBase=()=>globalThis.chrome?.runtime?.getURL('')||'chrome-extension://unavailable/';
 const setBusy=b=>{busy=b;const locked=b||!pdf||stale;const mode=$('batch-mode');if(mode)mode.textContent=ownsPreview(activePdfTab,activePreview,extensionBase())?'PHIẾU NỘI BỘ':'PDF gốc';$('load-url').disabled=b;$('file').disabled=b;$('export').disabled=locked;$('print-internal').disabled=locked;$('open-internal').disabled=locked;$('original-btn').disabled=locked;$('apply-current').disabled=locked||!panelMode||!canApply(activePdfTab,sourceUrl,activePreview,extensionBase());$('restore-current').disabled=b||!panelMode||!ownsPreview(activePdfTab,activePreview,extensionBase());};
 function preset(){return presets[$('preset').value];}
-function syncFields(){let r=preset();$('enabled').checked=r.enabled;$('custom').value=r.text;for(const k of ['x','y','w','h']) $(k).value=(r[k]*100).toFixed(1);draw();}
-function readFields(){const r=preset();Object.assign(r,clampRect(Object.fromEntries(['x','y','w','h'].map(k=>[k,Number($(k).value)/100]))));r.text=$('custom').value;r.enabled=$('enabled').checked;syncFields();}
+function syncFields(){let r=preset();$('enabled').checked=r.enabled;$('custom').value=r.text;$('footer-theme').value=r.theme;for(const k of ['x','y','w','h']) $(k).value=(r[k]*100).toFixed(1);draw();}
+function readFields(){const r=preset();Object.assign(r,clampRect(Object.fromEntries(['x','y','w','h'].map(k=>[k,Number($(k).value)/100]))));r.text=$('custom').value;r.theme=$('footer-theme').value;r.enabled=$('enabled').checked;syncFields();}
 function actualPreset(i){const kind=pages[i];return kind==='unknown'?null:presets[kind];}
 function paintFooter(ctx,r,w,h,outline=false){
- const x=r.x*w,y=r.y*h,rw=r.w*w,rh=r.h*h;ctx.fillStyle='#fff';ctx.fillRect(x,y,rw,rh);
+ const x=r.x*w,y=r.y*h,rw=r.w*w,rh=r.h*h,dark=r.theme!=='light';
+ ctx.fillStyle=dark?'#000':'#fff';ctx.fillRect(x,y,rw,rh);
  const lines=String(r.text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,5);
- ctx.save();ctx.beginPath();ctx.rect(x,y,rw,rh);ctx.clip();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#000';
- const step=rh/(Math.max(1,lines.length)+.2);let size=Math.min(step*.83,rw*.06);
- for(const line of lines){ctx.font='bold '+size+'px Arial,sans-serif';while(ctx.measureText(line).width>rw*.94&&size>2){size*=.92;ctx.font='bold '+size+'px Arial,sans-serif';}}
- lines.forEach((line,i)=>{ctx.font=(i===0?'bold ':'')+size+'px Arial,sans-serif';ctx.fillText(line,x+rw/2,y+step*(i+.6));});
+ ctx.save();ctx.beginPath();ctx.rect(x,y,rw,rh);ctx.clip();ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle=dark?'#fff':'#000';
+ const step=rh*.92/Math.max(1,lines.length),maxW=rw*.96;
+ lines.forEach((line,i)=>{
+   // Fit each line separately. Actual ink height includes Vietnamese accents.
+   ctx.font='bold 100px Arial,sans-serif';const sample=ctx.measureText(line);
+   const ink=Math.max(1,sample.actualBoundingBoxAscent+sample.actualBoundingBoxDescent);
+   const size=Math.min(maxW/Math.max(1,sample.width)*100,step*.86/ink*100);
+   ctx.font='bold '+size+'px Arial,sans-serif';const m=ctx.measureText(line);
+   // Modest horizontal expansion fills the band without excessively stretching short text.
+   const stretch=Math.min(1.65,maxW/Math.max(1,m.width));
+   ctx.save();ctx.translate(x+rw/2,y+rh*.04+step*(i+.5));ctx.scale(stretch,1);
+   ctx.fillText(line,0,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);ctx.restore();
+ });
  ctx.restore();if(outline){ctx.strokeStyle='#16a77e';ctx.lineWidth=2;ctx.strokeRect(x,y,rw,rh);}
 }
 function draw(){const ctx=overlay.getContext('2d');ctx.clearRect(0,0,overlay.width,overlay.height);if(!pdf||!$('preview').checked)return;const r=actualPreset(index);if(r?.enabled)paintFooter(ctx,r,overlay.width,overlay.height,true);if(promoEnabled&&promoLink&&promoRects[index])paintPromo(ctx,promoRects[index],overlay.width,overlay.height,promoLink,true);if(drag){const q=drag.rect;ctx.strokeStyle='#167b75';ctx.lineWidth=2;ctx.strokeRect(q.x*overlay.width,q.y*overlay.height,q.w*overlay.width,q.h*overlay.height);}}
@@ -40,7 +50,7 @@ $('file').onchange=e=>run(async()=>{const f=e.target.files[0];if(f){manual=true;
 $('prev').onclick=()=>{if(index>0){index--;render().catch(e=>status(e.message));}};
 $('next').onclick=()=>{if(index<pages.length-1){index++;render().catch(e=>status(e.message));}};
 $('preset').onchange=syncFields;$('preview').onchange=draw;
-for(const k of ['x','y','w','h','enabled','custom']) $(k).addEventListener('change',readFields);
+for(const k of ['x','y','w','h','enabled','custom','footer-theme']) $(k).addEventListener('change',readFields);
 $('save').onclick=async()=>{readFields();if(storage?.local)await storage.local.set({presets,presetVersion:1});else localStorage.setItem('presets',JSON.stringify(presets));localStorage.setItem('presetVersion','1');status('Đã lưu cấu hình trên máy.');if(panelMode&&autoApply&&autoEnabled)await followTab();};
 $('reset').onclick=()=>{presets[$('preset').value]=structuredClone(DEFAULTS[$('preset').value]);syncFields();};
 function point(e){const r=overlay.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};}
@@ -137,7 +147,7 @@ async function maybeAutoApply(u){
    if((await storage.session.get('lazpee-skip:'+t.id))['lazpee-skip:'+t.id]===u){status('Đã giữ PDF gốc theo yêu cầu khôi phục.');return;}
    const {presets:saved,presetVersion}=await storage.local.get(['presets','presetVersion']);
    const savedPresets=migratePresets(saved,presetVersion);
-   if(Object.keys(savedPresets).some(k=>savedPresets[k].text!==presets[k]?.text||savedPresets[k].enabled!==presets[k]?.enabled||['x','y','w','h'].some(f=>Math.abs(savedPresets[k][f]-presets[k]?.[f])>0.0001))){status('Lưu mẫu trong Cài đặt trước khi tự áp dụng.');return;}
+   if(Object.keys(savedPresets).some(k=>savedPresets[k].text!==presets[k]?.text||savedPresets[k].enabled!==presets[k]?.enabled||savedPresets[k].theme!==presets[k]?.theme||['x','y','w','h'].some(f=>Math.abs(savedPresets[k][f]-presets[k]?.[f])>0.0001))){status('Lưu mẫu trong Cài đặt trước khi tự áp dụng.');return;}
    const missing={},unknown=pages.filter(k=>k==='unknown').length;
    for(const k of pages)if(k!=='unknown'&&!savedPresets[k]?.enabled&&!(k==='tiktok'&&promoEnabled&&promoLink))missing[k]=(missing[k]||0)+1;
    if(promoEnabled&&pages.some((k,i)=>k==='tiktok'&&!promoRects[i])){status('Giữ PDF gốc: có trang TikTok chưa khớp vùng quảng cáo QR.');return;}
