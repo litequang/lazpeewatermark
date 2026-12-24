@@ -4,11 +4,22 @@
 
 ## Cập nhật khảo sát: in hàng loạt từ Sapo
 
-Luồng thực tế dùng Sapo để sinh tài liệu in của nhiều đơn, không cần truy cập Seller Center từng sàn. Mẫu Shopee đã kiểm tra là tệp PDF hiện có trên Amazon S3, trả HTTP 200 khi đọc trực tiếp URL được cung cấp, gồm 7 trang, cùng khổ gần A6 (298 × 420 pt, khoảng 105 × 148 mm). Mẫu này có cả ảnh và text; không cần dựng lại PDF. Không lưu URL đầy đủ, ID shop, mã đơn hoặc dữ liệu khách trong repo.
+Luồng thực tế dùng Sapo để sinh tài liệu in của nhiều đơn, không cần truy cập Seller Center từng sàn. Hai mẫu đã kiểm tra là PDF trên Amazon S3, đọc trực tiếp được từ URL do người bán cung cấp. TikTok có 7 trang (298 × 420 pt); Shopee có 79 trang (297,12 × 419,04 pt), đều gần A6 và gồm ảnh + text. Không cần dựng lại PDF. Không lưu URL đầy đủ, ID shop, mã đơn hoặc dữ liệu khách trong repo.
 
-Hướng ưu tiên: adapter Sapo cho nút in hiện có. Nhận URL PDF được Sapo trả cho chính thao tác in hiện tại; kiểm tra HTTPS, host chính xác và đường dẫn thuộc bucket `sapo-sale-channels/<sàn>/<id>/shipping_label/<tệp>.pdf` (mẫu đã xác minh chỉ là Shopee); nhận dữ liệu PDF bằng extension page/service worker có host permission hẹp, kiểm định magic bytes, giới hạn dung lượng, không truy cập URL bất kỳ, không đoán ID hay liệt kê bucket. Giữ URL và PDF trong bộ nhớ phiên, không log. R1 có thể dùng nút mở PDF hiện tại / nhập URL được người bán cung cấp, R2 thử tự nhận link khi Sapo mở tab in hoặc tải file; chỉ bật tự động khi đã xác minh hành vi đó. Không gọi lại API tạo nhãn, không chỉnh dữ liệu S3 và không thay viewer cho toàn bộ PDF. Tích hợp TikTok cần xác nhận URL PDF thật từ Sapo, chưa suy diễn từ mẫu ảnh.
+Hướng ưu tiên: adapter Sapo cho nút in hiện có. Nhận URL PDF được Sapo trả cho chính thao tác in hiện tại; kiểm tra HTTPS, host chính xác và đường dẫn thuộc bucket `sapo-sale-channels/shopee/<id>/shipping_label/<tệp>.pdf` (cả hai mẫu có cùng prefix `shopee`, không phải dấu hiệu phân loại sàn); nhận dữ liệu PDF bằng extension page/service worker có host permission hẹp, kiểm định magic bytes, giới hạn dung lượng, không truy cập URL bất kỳ, không đoán ID hay liệt kê bucket. Giữ URL và PDF trong bộ nhớ phiên, không log. R1 có thể dùng nút mở PDF hiện tại / nhập URL được người bán cung cấp, R2 thử tự nhận link khi Sapo mở tab in hoặc tải file; chỉ bật tự động khi đã xác minh hành vi đó. Không gọi lại API tạo nhãn, không chỉnh dữ liệu S3 và không thay viewer cho toàn bộ PDF. Cả hai link đã được đọc; hành vi tự bắt link từ Sapo vẫn chưa kiểm thử trực tiếp.
+
+### Nhận diện từng trang, không dùng tên đường dẫn
+
+Khảo sát đọc text với PyMuPDF trên 86 trang thật, không đưa dữ liệu khách lên Git. Quy tắc thăm dò riêng hai lô:
+- TikTok: từ khóa TikTok trong nội dung + cả Order ID và Package ID ở 15% cuối trang (7/7).
+- Shopee: Mã vận đơn ở vùng đầu 17% trang + Mã đơn hàng trong nội dung, không có cặp ID TikTok ở chân trang (79/79). Chỉ 15/79 trang có từ Shopee đọc được dưới dạng text.
+- Hình logo phía trên bên trái có một mẫu lặp lại ở TikTok, hai mẫu khác nhau ở Shopee; bố cục ảnh Shopee có bốn biến thể. Dùng mẫu hình/logo và vị trí anchor để xác nhận trước khi áp dụng preset. PDF.js là lựa chọn triển khai JS, chưa kiểm thử riêng extraction trên 86 trang. Chỉ OCR cục bộ vùng logo khi cần; không OCR toàn bộ nếu có lớp text. Không suy từ trang đầu cho cả lô, từ sản phẩm/khách chứa tên sàn, kích thước hay ID file. Không nhận ra hoặc xung đột: giữ nguyên, yêu cầu xác nhận. Kết quả 86/86 trên hai file không phải bảo đảm mọi layout tương lai.
+
+### Footer tùy chỉnh
 
 Ảnh mẫu TikTok có dải chân trang riêng chứa logo và hai ID (Order ID, Package ID). Không xóa/che dải này. Có khoảng trống biến thiên giữa phần danh sách hàng và chân trang ở mẫu một sản phẩm, nhưng cần kiểm tra từng trang có nhiều sản phẩm và vùng cấm trước khi cân nhắc chèn thông tin liên quan đơn hàng được phép. Vùng trống không đồng nghĩa được quảng cáo; giữ nguyên phiếu gửi hãng, dùng bản nội bộ cho logo/website/liên hệ ngoài sàn.
+
+Ảnh Shopee đánh dấu phần hotline đơn vị vận chuyển và mô tả dịch vụ ở sát cạnh dưới. Khảo sát 79 trang cho thấy 64 trang có hotline/dịch vụ ở 10% cuối, 15 trang không có, và vùng cuối còn có ghi chú giao hàng/đồng kiểm/chuyển hoàn ở nhiều trang. Do đó không thể cắt hoặc tô trắng cùng một dải theo phần trăm cho tất cả trang. Nếu cần bản nội bộ thay footer, tạo lớp phủ chỉ vùng đúng template đã duyệt (không xóa ảnh/text khác), ghi rõ bản nội bộ, giữ bản gốc nguyên vẹn. Không che mã vận đơn, thông tin gói, COD, địa chỉ, đồng kiểm hay thông tin giao/hoàn hàng trên nhãn chính thức. Chưa chốt nội dung mới và chưa triển khai.
 
 ## Mục tiêu
 
