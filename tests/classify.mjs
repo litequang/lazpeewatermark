@@ -37,3 +37,13 @@ for(const [size,icon] of Object.entries(manifest.icons)){
 }
 for(const [size,icon] of Object.entries(manifest.action.default_icon))assert.equal(manifest.icons[size],icon);
 console.log('PASS Chrome icon sizes and manifest references');
+
+const {canApply,ownsPreview}=await import('../extension/preview.mjs');
+const ex='chrome-extension://abc/',source='https://s3-ap-southeast-1.amazonaws.com/sapo-sale-channels/shopee/123/shipping_label/sample.pdf',blob='blob:'+ex+'123';
+const rec={tabId:4,source,blobUrl:blob};
+assert.ok(canApply({id:4,active:true,url:source},source,null,ex));
+assert.ok(canApply({id:4,active:true,url:blob},source,rec,ex));
+assert.equal(canApply({id:4,active:true,url:blob,pendingUrl:'https://example.com/'},source,rec,ex),false);
+assert.equal(ownsPreview({id:5,active:true,url:blob},rec,ex),false);
+assert.equal(canApply({id:4,active:false,url:source},source,null,ex),false);
+console.log('PASS same-tab preview guards');

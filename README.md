@@ -1,22 +1,20 @@
-# LazPee Watermark v1.1.1
+# LazPee Watermark v1.2.0
 
-Chrome/Edge MV3, bảng bên phải như In Ơi, xử lý local-first. Chỉ tùy chỉnh bản nội bộ; vận đơn chính thức giữ nguyên.
+Chrome/Edge MV3 side panel local-first. Phiếu nội bộ tùy chỉnh và thẻ QR riêng; vận đơn giao hàng luôn dùng PDF gốc.
 
-Bản 1.1.1 bổ sung icon phiếu in + giọt watermark, PNG 16/24/32/48/128 px và biểu tượng trong header. Không thay đổi luồng xử lý hoặc quyền extension. SVG nguồn: assets/lazpee-watermark.svg.
+## Cài và sử dụng
 
-## Cài và dùng
+1. Giải nén ZIP, vào chrome://extensions, bật Developer mode, Load unpacked; nếu đang dùng 1.1.x thì chép đè thư mục đang cài rồi Reload để giữ cấu hình.
+2. Mở side panel LazPee, Sapo in hàng loạt như bình thường. Extension tự nhận PDF đang mở. Tab **In** mặc định chỉ có số trang/phân loại và thao tác nhanh. Tab **Cài đặt** chứa tự nhận, nguồn PDF thủ công, nội dung, tọa độ và preview. Tab **Thẻ QR** dùng để tạo thẻ riêng.
+3. Bấm **Áp dụng trong tab PDF** khi đang ở đúng tab Sapo, xác nhận bản nội bộ. Extension tạo bản sao PDF cục bộ và thay nội dung tab hiện tại bằng Blob PDF; thanh công cụ PDF gốc của Chrome (bao gồm nút máy in) hiển thị lại trên bản sao, không cần mở PDF ở tab khác. Địa chỉ sẽ là blob của extension, không giả mạo URL Sapo. Không tự áp dụng hoặc tự gửi lệnh in. Bản chỉnh ghi PHIẾU NỘI BỘ và title PDF riêng; không dùng bản chỉnh để bàn giao vận chuyển.
+4. **Khôi phục PDF gốc** đưa đúng tab về link gốc ban đầu. Cũng có thể dùng Back nếu đóng panel. Không sửa file trên S3, không thay dữ liệu đơn. Nếu thiết bị không nhận Blob PDF trong cùng tab, dùng Mở PDF nội bộ hoặc Tải PDF nội bộ. Nút in trong iframe ở bản trước có thể không chạy trên Windows, không còn là thao tác chính của panel.
+5. Mặc định X 3,5%, Y 92,6%, rộng 93%, cao 6%. Mẫu Shopee khác tắt mặc định; giữ cấu hình riêng từng mẫu. Mẫu chưa nhận dạng giữ nguyên. Thẻ QR 60×25 mm xuất riêng, không đè vào mã QR/mã vận chuyển của sàn.
 
-1. Giải nén ZIP, mở chrome://extensions, bật Developer mode, Load unpacked, chọn thư mục chứa manifest.json. Nếu cập nhật demo, chép đè thư mục đang cài và Reload; tắt bản trùng.
-2. Pin và bấm icon LazPee Watermark để mở **side panel**. Bật tự nhận PDF. Sapo in hàng loạt như bình thường; native PDF viewer vẫn hiện ở phần chính của tab, LazPee nhận URL PDF hiện hành trong panel, không copy link, không redirect sang editor. Nếu panel không nhận được link (mẫu khác, download không mở tab), dán link/chọn PDF thủ công.
-3. Mặc định X 3,5%, Y 92,6%, rộng 93%, cao 6%. Lưu riêng mỗi mẫu; nâng cấp từ demo đặt tọa độ này một lần và giữ nội dung đã nhập. Mẫu Shopee khác tắt mặc định nếu chưa bật. Mẫu lạ giữ nguyên.
-4. **In vận đơn gốc:** mở PDF nguyên bản trong viewer. **In ngay bản nội bộ:** tạo bản nội bộ đã chỉnh và yêu cầu mở hộp thoại in Chrome trực tiếp từ panel, không mở tab PDF trung gian. Chọn đúng cỡ giấy, tỉ lệ 100%, tắt header/footer trình duyệt. Direct print render PNG lossless 300 DPI; tối đa 100 trang đồng khổ và 300 triệu pixel; lô lớn/khác khổ hoặc máy không hiện hộp thoại, dùng nút Mở PDF nội bộ (dự phòng) hoặc Tải PDF nội bộ rồi in native. Chưa kiểm thử máy in thật/Windows, không cam kết in im lặng. Không dùng bản nội bộ để bàn giao vận chuyển.
-5. Thẻ QR riêng: tải QR ảnh vuông của shop, sửa lời mời liên hệ, tải hoặc in riêng 60×25 mm. Không thay QR của TikTok hoặc đè thẻ lên vận đơn; chỉ dùng tài liệu giới thiệu tại nơi sàn cho phép.
+## An toàn và vận hành
 
-## Kiến trúc phiên bản hiện hành
+Kiểm tra URL HTTPS/host S3/path shipping_label, và kiểm tra lại đúng tab hoạt động trước/sau dựng bản sao, không áp dụng vào tab khác hoặc lô cũ. URL gốc và blob lưu tạm trong chrome.storage.session theo tab ID, xóa khi khôi phục/đóng tab; không lưu PDF, ảnh khách hoặc ID vào log/repo. Blob chỉ sống trong phiên tạo; Back luôn trở lại link gốc. Tắt tự nhận vẫn có thể mở file/link thủ công. Không gọi API tạo vận đơn, không redirect tự động, không thay PDF viewer hệ thống.
 
-Side Panel API `openPanelOnActionClick`, global panel cùng tab vận đơn. Dùng tab đang hoạt động trong đúng cửa sổ, URL S3 HTTPS đúng đường dẫn shipping_label; quan sát tabs.onUpdated / onActivated và đọc PDF trong extension, không chuyển trang hoặc gọi API tạo đơn. Đã loại bỏ rule redirect tự động của v1.0 để native viewer luôn giữ nguyên. Khi đổi sang tab không phải PDF Sapo, khóa lệnh in lô tự nhận cũ; khi mở tệp thủ công, tài liệu giữ theo lựa chọn của người dùng. Không log URL hoặc chứng từ, không đưa thông tin người mua hay ảnh QR lên repo.
-
-Nhận diện từng trang bằng text anchor: 7/7 TikTok và 79/79 Shopee trong hai mẫu trước đó (64 mẫu dịch vụ, 15 mẫu khác). Không dựa vào prefix URL hoặc nhầm nhãn theo trang đầu. Bản nội bộ có dòng KHÔNG DÁN KIỆN; xuất PDF giữ nguyên kích thước, chỉ phủ vùng cấu hình. [Quy định TikTok](https://seller-vn.tiktok.com/university/essay?knowledge_id=6837773789824770), [Shopee](https://help.shopee.vn/portal/4/article/77250).
+PDF.js thử các anchor text trên 86 trang Sapo trước đó: TikTok 7/7; Shopee 79/79 (64 mẫu dịch vụ, 15 mẫu khác). [Quy định TikTok](https://seller-vn.tiktok.com/university/essay?knowledge_id=6837773789824770), [Shopee](https://help.shopee.vn/portal/4/article/77250). Logo/chữ/QR liên hệ ngoài sàn không đưa lên vận đơn giao hàng; dùng bản nội bộ hoặc thẻ riêng ở nơi được phép.
 
 ## Build
 
@@ -27,7 +25,7 @@ npm run build
 npm run test:browser
 ```
 
-ZIP: `dist/LazPeeWatermark-1.1.1.zip`. CI kiểm thử Chrome MV3 thực với nguồn giả lập: cấu hình side panel, nhận PDF tab hiện hành, giữ URL, khóa lô cũ, editor và callback in (stub hộp thoại OS). Kiểm thử khổ PDF, preview, QR card riêng. Cần nghiệm thu side panel và hộp thoại in thực trên Chrome Windows, so sánh/quét mã in nhiệt với PDF gốc trước khi sử dụng. Không sao lưu dữ liệu thật vào CI.
+ZIP: `dist/LazPeeWatermark-1.2.0.zip`. CI mô phỏng hai tab nguồn bằng Chrome for Testing MV3, xác minh tab In mặc định, chuyển tab cài đặt, link nguồn, thay PDF cục bộ, khôi phục và khóa lô cũ; không có tài liệu thật. Chưa nghiệm thu máy in/Chrome Windows. Icon vector nguồn ở assets/lazpee-watermark.svg.
 
 ## Lịch sử khảo sát
 

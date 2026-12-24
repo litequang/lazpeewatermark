@@ -23,11 +23,23 @@ try{
  const fake='https://s3-ap-southeast-1.amazonaws.com/sapo-sale-channels/shopee/123/shipping_label/fixture.pdf?fixture=1';
  const doc=await fs.readFile(input);
  await ctx.route(fake,async route=>{if(route.request().resourceType()==='document'){await route.fulfill({contentType:'text/html',body:'ORIGINAL PDF TAB'});}else await route.fulfill({contentType:'application/pdf',body:doc});});
- const panel=await ctx.newPage();await panel.goto(base+'/panel.html');await panel.locator('#auto').waitFor();
+ const panel=await ctx.newPage();panel.on('dialog',d=>d.accept());await panel.goto(base+'/panel.html');await panel.locator('#apply-current').waitFor();assert.equal(await panel.locator('#view-settings').isVisible(),false);await panel.locator('#tab-settings').click();assert.equal(await panel.locator('#auto').isVisible(),true);await panel.locator('#tab-main').click();assert.equal(await panel.locator('#view-settings').isVisible(),false);
  const originalTab=await ctx.newPage();await originalTab.bringToFront();await originalTab.goto(fake);await originalTab.getByText('ORIGINAL PDF TAB').waitFor();
  await panel.locator('#status').filter({hasText:'Đã đọc'}).waitFor({timeout:30000});
- assert.equal(await panel.locator('#url').inputValue(),fake);assert.equal(originalTab.url(),fake);assert.equal(await panel.locator('#print-internal').isEnabled(),true);
- const other=await ctx.newPage();await other.bringToFront();await other.goto('about:blank');await panel.locator('#status').filter({hasText:'Chọn lại tab PDF'}).waitFor({timeout:30000});assert.equal(await panel.locator('#print-internal').isEnabled(),false);
+ assert.equal(await panel.locator('#url').inputValue(),fake);assert.equal(originalTab.url(),fake);assert.equal(await panel.locator('#apply-current').isEnabled(),true);
+ await panel.evaluate(()=>document.querySelector('#apply-current').click());
+ await panel.locator('#status').filter({hasText:'Đang xem PHIẾU NỘI BỘ'}).waitFor({timeout:30000});
+ await originalTab.waitForURL(/^blob:chrome-extension:/,{timeout:30000});
+ const blobUrl=originalTab.url();
+ const generated=await panel.evaluate(async u=>Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer())),blobUrl);
+ const changed=await PDFDocument.load(Uint8Array.from(generated));assert.equal(changed.getTitle(),'LazPee - PHIẾU NỘI BỘ');assert.equal(changed.getPageCount(),(await PDFDocument.load(doc)).getPageCount());
+ assert.equal(await panel.locator('#restore-current').isEnabled(),true);
+ await panel.evaluate(()=>document.querySelector('#restore-current').click());
+ await originalTab.waitForURL(fake,{timeout:30000});await originalTab.getByText('ORIGINAL PDF TAB').waitFor();
+ assert.equal(await panel.locator('#restore-current').isEnabled(),false);
+ console.log('PASS native-tab local PDF replacement and restore original');
+
+ const other=await ctx.newPage();await other.bringToFront();await other.goto('about:blank');await panel.locator('#status').filter({hasText:'Chọn lại tab PDF'}).waitFor({timeout:30000});assert.equal(await panel.locator('#apply-current').isEnabled(),false);
  await panel.close();await originalTab.close();await other.close();await p.bringToFront();
  console.log('PASS actual MV3 side panel configuration, active PDF detection, no interception and stale batch lock');
 }

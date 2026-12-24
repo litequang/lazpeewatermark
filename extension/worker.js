@@ -9,3 +9,5 @@ chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
   (async()=>{try{await chrome.tabs.create({url:validateUrl(msg.url),active:true});respond({ok:true});}catch(e){respond({ok:false,error:e.message});}})();
   return true;
 });
+
+chrome.tabs.onRemoved.addListener(id=>chrome.storage.session.remove('lazpee-preview:'+id).catch(()=>{}));
